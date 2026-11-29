@@ -131,6 +131,56 @@ The planner's area scores (0–100, against each area's target) show where the c
 
 The "after" scores cover one simulated day after the changes were applied. All effects rest on the plan's own assumptions, so check them against real press data before committing money. The changes can be tested, applied and undone in the [3D model](https://haziq-y.github.io/food-container-plant-twin/), from the planner area check or under Apply the improvements.
 
+## Value stream map
+
+A set spends about 17 seconds being worked on, out of a lead time of about 21.5 days from resin to truck. Resin stock is 14 of those days and finished goods 7. The ten improvements cut lead time to about 18.7 days, mainly by releasing pallets sooner and holding less finished stock.
+
+| Value stream | Current state | Future state, all ten improvements |
+| --- | --- | --- |
+| Resin stock (store design size) | 14 days | 14 days |
+| Conveying and blending | closed vacuum lines, about 100 % uptime | same |
+| Injection moulding | C/T 15 s base, 10 s lid (4 cavities); uptime 90 %; OEE 81.7 %; changeover 45 min every 16 h; scrap 2 % | uptime 95 %; OEE 90.4 %; changeover 25 min every 24 h; scrap 1 % |
+| Moulded bases waiting for the AGV | about 900 bases, 14 min | about 2,400 bases, 1.2 h (faster presses, three lines) |
+| AGV loop | 2 AGVs, loop about 2 min | 3 AGVs |
+| Assembly and packing | 4 lines, 2.1 s a set per line, uptime 70 % | 3 lines + 1 flex, uptime 98 % |
+| Release hold | 21 pallets, 4.2 h | 5 pallets, under 1 h |
+| Finished goods | about 870 pallets, 7.3 days | 4.6 days |
+| Dispatch | truck every 4 h, average wait 2 h | truck every 3 h, wait 1.5 h |
+| **Lead time** | **21.5 days** | **18.7 days** |
+| **Value-added time** | **17.1 s** (15 s moulding + 2.1 s assembly) | **17.1 s** |
+| Average throughput, demand 4,667 sets/h (takt 0.77 s) | 4,787 sets/h | 5,196 sets/h |
+
+Inventory waits are stock divided by throughput (Little's law), read from the simulation. The biggest remaining lever is resin stock: holding 7 days instead of 14, with silo top-ups by tanker, would cut lead time by about a third. The [3D model](https://haziq-y.github.io/food-container-plant-twin/) draws the full map, live, for both states.
+
+## Return on investment
+
+The ten improvements need about €395k and return about €1.03M a year net, paying back in under 5 months (3-year ROI about 680 %). Most of the return comes from five changes: tuning robot timing, preventive maintenance, quick mould change, SPC and colour-wheel scheduling.
+
+| Improvement | Investment | Running cost a year | Extra sets a year | Net benefit a year | Payback |
+| --- | --- | --- | --- | --- | --- |
+| Line 4 as a flex line | €0 | €0 | about 0 | €557k (crew hours freed) | immediate |
+| Tune robot and labelling timing | €15k | €0 | 1.15 M | €227k | 0.8 months |
+| Preventive maintenance on the presses | €40k | €25k | 1.13 M | €199k | 2.4 months |
+| Quick mould change (SMED) | €120k | €0 | 0.70 M | €138k | 10.4 months |
+| SPC on cavity weights and labels | €90k | €6k | 0.36 M | €109k | 9.9 months |
+| Colour-wheel scheduling | €5k | €0 | 0.53 M | €104k | 0.6 months |
+| One forklift for goods-in | €0 | −€9k (lease returned) | 0 | €9k | immediate |
+| Positive release after 1 hour | €60k | €3k | 0 | €1k (space only) | about 40 years |
+| Third AGV on the loop | €65k | €4k | 0 | −€4k | none (insurance against an AGV breakdown) |
+| Dispatch truck every 3 hours | €0 | freight | 0 | −€200k on its own | none: add trucks only as output rises |
+| **All ten together** | **€395k** | | **3.64 M** | **€1.03M** | **4.6 months** |
+
+Each change is simulated alone for a week against the same baseline; "all ten together" is its own run, so it includes how the changes interact. Assumptions:
+
+- €0.20 contribution margin on each extra set, assuming it sells.
+- Resin at €1.40/kg, with 42.5 g per part saved on rejects.
+- 938 shifts a year.
+- Labour at €25/h, with a 3-person line crew.
+- €350 per truck and €60 per m² a year of space.
+- The investment figures are planning estimates.
+
+The flex line's benefit is freed crew hours, which become cash only if they are redeployed or avoid a hire. Without it, the package still pays back in about 10 months. Positive release and the third AGV pay back in lead time and resilience rather than cash, and extra trucks only pay when the higher output needs shipping. All figures can be changed in the 3D model's ROI view, which recalculates at once.
+
 ## Area totals and open questions
 
 Storage takes the largest share of the building at 42 %. Process areas take 30 %.

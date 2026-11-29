@@ -199,6 +199,41 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
 .lg-bar { background: var(--accent); border-radius: 2px; }
 .lg-dot { background: var(--warn); border-radius: 50%; }
 .lg-ref { height: 0 !important; border-top: 1px dashed var(--muted); vertical-align: 3px !important; }
+.ovl { position: fixed; inset: 0; z-index: 50; background: rgba(10, 16, 24, 0.55); display: grid; place-items: start center; overflow: auto;
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.ovl-card { width: min(1240px, 100%); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; box-sizing: border-box; }
+.ovl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.ovl-head h2 { font-family: var(--font-display); font-size: 18px; margin: 0; margin-right: auto; }
+.vsm-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.vsm-scroll svg { display: block; min-width: 1100px; width: 100%; height: auto; }
+.vsm-kpis { display: flex; flex-wrap: wrap; gap: 8px; }
+.vsm-kpis .kpi { position: static; }
+.v-box { fill: var(--panel); stroke: var(--fg); stroke-width: 1.3; }
+.v-data { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+.v-ext { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+.v-tri { fill: var(--warn); fill-opacity: 0.22; stroke: var(--warn); stroke-width: 1.3; }
+.v-name { fill: var(--fg); font: 600 12.5px var(--font-display); }
+.v-txt { fill: var(--fg); font: 11px var(--font-body); }
+.v-sm { fill: var(--muted); font: 10.5px var(--font-mono); }
+.v-push { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 7 4; fill: none; }
+.v-info { stroke: var(--accent); stroke-width: 1.3; fill: none; }
+.v-ah { fill: var(--muted); } .v-ahi { fill: var(--accent); }
+.v-tl { stroke: var(--fg); stroke-width: 1.6; fill: none; }
+.v-tlw { fill: var(--bad); font: 600 11px var(--font-mono); }
+.v-tlv { fill: var(--good); font: 600 11px var(--font-mono); }
+.v-sum { fill: var(--panel); stroke: var(--fg); stroke-width: 1.2; }
+.roi-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.roi-col { display: grid; gap: 10px; min-width: 0; }
+.roi-col.side { border-left: 1px solid var(--line); padding-left: 16px; }
+.roi-inputs { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 6px 10px; align-items: center; font-size: 12.5px; }
+.roi-inputs input, .roi-inputs select, .roi-cost input { width: 100%; box-sizing: border-box; font: 12.5px var(--font-mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--fg); }
+.roi-cost td { padding: 3px 2px; } .roi-cost td:first-child { font-size: 12px; }
+.roi-cost input { width: 78px; }
+.roi-tbl td.pos { color: var(--good); font-weight: 600; } .roi-tbl td.neg { color: var(--bad); font-weight: 600; }
+.roi-tbl tr.tot td { border-top: 2px solid var(--fg); font-weight: 600; }
+.rb-pos { fill: var(--good); } .rb-neg { fill: var(--bad); }
+@media (max-width: 860px) { .roi-grid { grid-template-columns: minmax(0, 1fr); } .roi-col.side { border-left: 0; padding-left: 0; } }
 .err { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
 @media (max-width: 860px) {
   html, body { height: auto; }
@@ -270,6 +305,14 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
           </div>
           <div class="ai-out" id="imp-out" aria-live="polite"></div>
         </div>
+      </section>
+      <section>
+        <h2>Value stream and ROI</h2>
+        <div class="simbar">
+          <button class="act" id="open-vsm" type="button">Value stream map</button>
+          <button class="ghost" id="open-roi" type="button">ROI of the improvements</button>
+        </div>
+        <p class="note">The value stream map is drawn from the live simulation. The ROI case runs each improvement for a simulated week and prices the result with assumptions you can edit.</p>
       </section>
       <section>
         <h2>Planner area check</h2>
@@ -393,6 +436,48 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       </section>
       <p class="note">Built from the block layout in the plant plan. Sizes and positions are to scale; machine shapes are simplified, and tonnages are planning assumptions.</p>
     </aside>
+  </div>
+</div>
+
+<div class="ovl" id="ovl" hidden role="dialog" aria-modal="true" aria-labelledby="ovl-title">
+  <div class="ovl-card">
+    <div class="ovl-head">
+      <h2 id="ovl-title">Value stream and ROI</h2>
+      <div class="seg" role="group" aria-label="Report">
+        <button type="button" id="tab-vsm" aria-pressed="true">Value stream map</button>
+        <button type="button" id="tab-roi" aria-pressed="false">ROI of the improvements</button>
+      </div>
+      <button class="ghost" id="ovl-close" type="button">Close</button>
+    </div>
+    <div id="vsm-pane">
+      <div class="simbar">
+        <div class="seg" role="group" aria-label="State">
+          <button type="button" id="vsm-cur" aria-pressed="true">Current state (live)</button>
+          <button type="button" id="vsm-fut" aria-pressed="false">Future state (all ten improvements)</button>
+        </div>
+      </div>
+      <div class="vsm-kpis" id="vsm-kpis"></div>
+      <div class="vsm-scroll" id="vsm"></div>
+      <p class="note" id="vsm-note"></p>
+    </div>
+    <div id="roi-pane" hidden>
+      <div class="vsm-kpis" id="roi-kpis"></div>
+      <div class="roi-grid">
+        <div class="roi-col">
+          <h3 class="ai-h">Net annual benefit by improvement</h3>
+          <div id="roi-chart" class="pareto"></div>
+          <table class="tbl roi-tbl" id="roi-tbl"></table>
+          <p class="note" id="roi-note"></p>
+        </div>
+        <div class="roi-col side">
+          <h3 class="ai-h">Assumptions</h3>
+          <div class="roi-inputs" id="roi-inputs"></div>
+          <h3 class="ai-h">Investment and running cost</h3>
+          <table class="tbl roi-cost" id="roi-cost"></table>
+          <div class="simbar"><button class="ghost" id="roi-rerun" type="button">Re-run the simulations</button></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2284,7 +2369,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       return { o, setsShift: S.sets / shifts, lost: Object.fromEntries(L.reasons.map(r => [r.label, r.v / shifts])), lineAvail: lp ? lr / lp : 0,
         scrapShift: S.scrap / shifts, hold: S.hold.length, fl1: S.fl[3].busy / S.t, fl2: S.fl[4].busy / S.t,
         l4standby: (S.lines[3].sbT || 0) / S.t, agvBusy: inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / S.t,
-        whChange: S.wh - 900, trucks: S.trucks, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])) };
+        whChange: S.wh - 900, trucks: S.trucks, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])), vsm: vsmData() };
     } finally { S = keepS; Object.assign(PAR, keepPar); SR.seed(keepSeed); headless = false; }
   }
   function impMsg(text) { const out = $('imp-out'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); }
@@ -2392,6 +2477,253 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   $('imp-pick-ceo').addEventListener('click', () => pickImps(IMPROVEMENTS.filter(im => im.src.includes('ceo')).map(im => im.id)));
   $('imp-pick-pl').addEventListener('click', () => pickImps(plannerPicks()));
   $('imp-pick-none').addEventListener('click', () => pickImps([]));
+
+  // ---------- value stream map ----------
+  // Inventory waits use Little's law (stock ÷ throughput). Resin stock is the store's design size, not simulated.
+  const RESIN_DAYS = 14, DEMAND_PER_H = 35e6 / 7500, VA_MOULD = 15, VA_ASM = 3600 / LINE_RATE;
+  function vsmData() {
+    // average throughput over the run, so a flex line pausing for an hour doesn't swing the map
+    const o = oeeOf(S.presses), thr = S.t > 3600 ? S.sets / (S.t / 3600) : Math.max(500, rate());
+    const basesWip = S.station.reduce((a, b) => a + b, 0) + S.agv.reduce((a, x) => a + x.load, 0) + S.baseBuf;
+    const run = S.lines.reduce((a, l) => a + l.runT, 0), plan = S.lines.reduce((a, l) => a + l.runT + l.downT + l.stT + l.blkT, 0);
+    const pickup = S.lines.reduce((a, L) => a + L.waiting, 0), holdPal = S.hold.length + pickup;
+    const v = {
+      thr, takt: 3600 / DEMAND_PER_H, o, lineAvail: plan ? run / plan : 0, par: Object.assign({}, PAR),
+      resinD: RESIN_DAYS, basesWip, lidsWip: S.lidBuf, wipH: Math.max(basesWip, S.lidBuf) / thr,
+      agvMin: loopLen / 60, holdPal, holdH: holdPal * PALLET / thr, whPal: S.wh, whH: S.wh * PALLET / thr, truckH: PAR.truckH / 2
+    };
+    v.va = VA_MOULD + VA_ASM;
+    v.ltDays = v.resinD + (v.wipH + v.agvMin / 60 + v.holdH + v.whH + v.truckH) / 24;
+    v.pce = v.va / (v.ltDays * 86400);
+    return v;
+  }
+  const fmtH = h => (h >= 48 ? (h / 24).toFixed(1) + ' d' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(h * 60) + ' min');
+  function drawVsm(v) {
+    const box = $('vsm'); box.replaceChildren();
+    const W = 1180, H = 500, P = v.par;
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Value stream map: lead time ' + v.ltDays.toFixed(1) + ' days, value-added time ' + v.va.toFixed(0) + ' seconds' }, box);
+    const defs = sv('defs', {}, svg);
+    [['vah', 'v-ah'], ['vai', 'v-ahi']].forEach(([id, c]) => { const m = sv('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, defs); sv('path', { d: 'M0 0L10 5L0 10z', class: c }, m); });
+    const text = (x, y, t, c, anchor) => sv('text', { x, y, class: c || 'v-txt', 'text-anchor': anchor || 'middle' }, svg, t);
+    const factory = (x, y, w, label, sub) => {
+      sv('path', { d: `M${x} ${y + 60}V${y + 18}l${w / 3} -14v14l${w / 3} -14v14l${w / 3} -14V${y + 60}Z`, class: 'v-ext' }, svg);
+      text(x + w / 2, y + 40, label, 'v-name'); text(x + w / 2, y + 76, sub, 'v-sm');
+    };
+    const proc = (x, w, name, sub, data) => {
+      sv('rect', { x, y: 160, width: w, height: 56, rx: 3, class: 'v-box' }, svg);
+      text(x + w / 2, 184, name, 'v-name'); if (sub) text(x + w / 2, 202, sub, 'v-sm');
+      sv('rect', { x, y: 222, width: w, height: 16 + data.length * 15, rx: 3, class: 'v-data' }, svg);
+      data.forEach((d, i) => text(x + 8, 238 + i * 15, d, 'v-sm', 'start'));
+    };
+    const tri = (cx, l1, l2) => {
+      sv('path', { d: `M${cx} 162L${cx + 22} 200H${cx - 22}Z`, class: 'v-tri' }, svg);
+      text(cx, 194, 'I', 'v-name'); text(cx, 216, l1, 'v-sm'); text(cx, 230, l2, 'v-sm');
+    };
+    const push = (x1, x2) => sv('path', { d: `M${x1} 188H${x2}`, class: 'v-push', 'marker-end': 'url(#vah)' }, svg);
+    // external entities and information flow
+    factory(20, 20, 130, 'Resin supplier', 'tanker + truck every 8 h');
+    factory(1030, 20, 130, 'Customers', 'takt ' + v.takt.toFixed(2) + ' s/set');
+    sv('rect', { x: 470, y: 20, width: 240, height: 58, rx: 3, class: 'v-box' }, svg);
+    text(590, 44, 'Production control', 'v-name');
+    text(590, 64, P.coEvery >= 24 ? 'weekly plan, colour wheel' : 'weekly plan, daily schedule', 'v-sm');
+    sv('path', { d: 'M470 49H158', class: 'v-info', 'marker-end': 'url(#vai)' }, svg); text(314, 42, 'weekly resin call-off', 'v-sm');
+    sv('path', { d: 'M1030 49H718', class: 'v-info', 'marker-end': 'url(#vai)' }, svg); text(874, 42, 'orders and forecast', 'v-sm');
+    sv('path', { d: 'M560 78V120H450V156', class: 'v-info', 'marker-end': 'url(#vai)' }, svg); text(500, 114, 'press schedule', 'v-sm');
+    sv('path', { d: 'M620 78V120H1100V156', class: 'v-info', 'marker-end': 'url(#vai)' }, svg); text(860, 114, 'dispatch plan', 'v-sm');
+    // material flow (positions: blend 190-320, moulding 380-520, moulded WIP 565, AGV 610-710, assembly 750-880,
+    // hold 922, warehouse 990, dispatch 1040-1160)
+    sv('path', { d: 'M85 96V150', class: 'v-push', 'marker-end': 'url(#vah)' }, svg);
+    tri(85, RESIN_DAYS + ' days', 'resin');
+    proc(190, 130, 'Conveying', 'and blending', ['Closed vacuum lines', 'Blender at each press', 'Uptime ≈ 100%']);
+    push(116, 186); push(322, 376);
+    proc(380, 140, 'Injection moulding', '6 base, 4 lid presses', ['C/T base 15 s ÷ 4 cav', 'C/T lid 10 s ÷ 4 cav', 'Uptime ' + pct(v.o.A), 'OEE ' + pct(v.o.O, 1), 'C/O ' + P.coLen + ' min / ' + P.coEvery + ' h', 'Scrap ' + P.rej + '%']);
+    push(522, 540);
+    tri(565, fmt(v.basesWip), 'bases ' + fmtH(v.wipH));
+    push(590, 606);
+    proc(610, 100, 'AGV loop', P.agvN + ' AGVs', ['192 bases a trip', 'Loop ≈ ' + Math.round(v.agvMin) + ' min']);
+    push(712, 746);
+    proc(750, 130, 'Assembly, packing', P.flexLine ? '3 lines + 1 flex' : '4 lines', ['C/T ' + VA_ASM.toFixed(1) + ' s/set/line', 'Uptime ' + pct(v.lineAvail), 'Sets/h ' + fmt(v.thr), 'Pallet 960 sets']);
+    push(882, 898);
+    tri(922, fmt(v.holdPal) + ' pal.', 'hold ' + fmtH(v.holdH));
+    push(946, 966);
+    tri(990, fmt(v.whPal) + ' pal.', 'stock ' + fmtH(v.whH));
+    push(1014, 1036);
+    proc(1040, 120, 'Dispatch', 'truck every ' + P.truckH + ' h', ['22 pallets a truck', 'Wait ≈ ' + fmtH(v.truckH)]);
+    sv('path', { d: 'M1100 150V100', class: 'v-push', 'marker-end': 'url(#vah)' }, svg);
+    // timeline: waits on the upper step, value-added time on the lower step
+    const T0 = 392, T1 = 422, segs = [
+      [40, 160, 'w', RESIN_DAYS + ' d'], [190, 320, 'v', '0 s'], [320, 380, 'w', ''], [380, 520, 'v', VA_MOULD + ' s'],
+      [520, 610, 'w', fmtH(v.wipH)], [610, 710, 'w', Math.round(v.agvMin) + ' min'], [710, 750, 'w', ''], [750, 880, 'v', VA_ASM.toFixed(1) + ' s'],
+      [880, 955, 'w', fmtH(v.holdH)], [955, 1040, 'w', fmtH(v.whH)], [1040, 1160, 'w', fmtH(v.truckH)]
+    ];
+    let d = '';
+    segs.forEach((s, i) => { const y = s[2] === 'w' ? T0 : T1; d += (i ? 'L' : 'M') + s[0] + ' ' + y + 'L' + s[1] + ' ' + y;
+      if (s[3]) text((s[0] + s[1]) / 2, s[2] === 'w' ? T0 - 8 : T1 + 16, s[3], s[2] === 'w' ? 'v-tlw' : 'v-tlv'); });
+    sv('path', { d, class: 'v-tl' }, svg);
+    text(40, 372, 'Waiting (lead time)', 'v-sm', 'start'); text(40, 446, 'Value-added time', 'v-sm', 'start');
+    sv('rect', { x: 820, y: 454, width: 340, height: 40, rx: 3, class: 'v-sum' }, svg);
+    text(990, 471, 'Lead time ' + v.ltDays.toFixed(1) + ' days · value-added ' + v.va.toFixed(1) + ' s', 'v-name');
+    text(990, 487, 'Process cycle efficiency ' + (v.pce * 100).toFixed(4) + '%', 'v-sm');
+  }
+  function renderVsmKpis(v, other) {
+    const box = $('vsm-kpis'); box.replaceChildren();
+    const card = (k, val, sub) => { const d = document.createElement('div'); d.className = 'kpi'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const b = document.createElement('span'); b.className = 'v'; b.textContent = val; d.append(a, b); if (sub) { const s = document.createElement('span'); s.className = 'k'; s.textContent = sub; d.appendChild(s); } box.appendChild(d); };
+    const diff = (a, b, f) => (other ? 'now ' + f(b) : '');
+    card('Lead time', v.ltDays.toFixed(1) + ' d', diff(v.ltDays, other && other.ltDays, x => x.toFixed(1) + ' d'));
+    card('Value-added time', v.va.toFixed(1) + ' s');
+    card('Process cycle efficiency', (v.pce * 100).toFixed(4) + '%');
+    card('Throughput vs demand', fmt(v.thr) + ' / ' + fmt(DEMAND_PER_H) + ' sets/h', diff(0, other && other.thr, x => fmt(x) + ' sets/h'));
+    card('Finished goods', fmtH(v.whH), diff(0, other && other.whH, fmtH));
+    card('Press OEE', pct(v.o.O, 1), diff(0, other && other.o.O, x => pct(x, 1)));
+  }
+  let vsmMode = 'cur', vsmFuture = null;
+  function showVsm() {
+    $('vsm-cur').setAttribute('aria-pressed', String(vsmMode === 'cur')); $('vsm-fut').setAttribute('aria-pressed', String(vsmMode === 'fut'));
+    if (vsmMode === 'cur') {
+      const v = vsmData(); drawVsm(v); renderVsmKpis(v, null);
+      $('vsm-note').textContent = 'Current state, read from the live simulation at ' + simClock(S.t, false) + '. Inventory waits are stock divided by throughput (Little\'s law). Resin stock is the store\'s design size of about 14 days. Takt time assumes demand of 35 million sets a year over 7,500 hours.';
+      return;
+    }
+    if (!vsmFuture) {
+      $('vsm-note').textContent = 'Running a simulated week with all ten improvements…';
+      setTimeout(() => {
+        const base = parBefore ? Object.assign({}, parBefore) : Object.assign({}, PAR), p = Object.assign({}, base);
+        IMPROVEMENTS.forEach(im => im.apply(p));
+        vsmFuture = runScenario(p, 168).vsm; showVsm();
+      }, 30);
+      return;
+    }
+    drawVsm(vsmFuture); renderVsmKpis(vsmFuture, vsmData());
+    $('vsm-note').textContent = 'Future state: the plant after a simulated week with all ten improvements, from the same starting state. The small "now" figures are the live current state for comparison.';
+  }
+  $('vsm-cur').addEventListener('click', () => { vsmMode = 'cur'; showVsm(); });
+  $('vsm-fut').addEventListener('click', () => { vsmMode = 'fut'; showVsm(); });
+
+  // ---------- ROI of the improvements ----------
+  // Benefit = extra sets × contribution margin + resin saved on rejects + labour freed by the flex line + space freed by
+  // positive release − extra freight − running cost. Each improvement is simulated alone for a week against the same baseline.
+  const ROI_A = { cur: '€', margin: 0.20, resin: 1.40, shifts: 938, wage: 25, crew: 3, truckCost: 350, spaceCost: 60 };
+  const ROI_A_LABEL = { margin: 'Contribution margin per extra set', resin: 'Resin price per kg', shifts: 'Shifts per year', wage: 'Labour cost per hour',
+    crew: 'Crew per assembly line', truckCost: 'Freight cost per truck', spaceCost: 'Space cost per m² a year' };
+  const ROI_COST = { robot: [15000, 0], pm: [40000, 25000], smed: [120000, 0], spc: [90000, 6000], wheel: [5000, 0], release: [60000, 3000],
+    flex: [0, 0], agv3: [65000, 4000], truck: [0, 0], forklift: [0, -9000] };
+  let roiRuns = null;
+  const money = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return s + ROI_A.cur + (a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
+  function roiOf(r, base, ids) {
+    const A = ROI_A, sh = A.shifts;
+    const extraSets = (r.setsShift - base.setsShift) * sh;
+    const sales = extraSets * A.margin;
+    const resin = (base.scrapShift - r.scrapShift) * sh * 0.0425 * A.resin;
+    const labour = Math.max(0, r.l4standby - base.l4standby) * 8 * A.crew * sh * A.wage;
+    const space = ids.includes('release') ? 92 * A.spaceCost : 0;
+    const freight = (r.trucks - base.trucks) / 21 * sh * A.truckCost;
+    const capex = ids.reduce((a, id) => a + ROI_COST[id][0], 0), opex = ids.reduce((a, id) => a + ROI_COST[id][1], 0);
+    const net = sales + resin + labour + space - freight - opex;
+    return { extraSets, sales, resin, labour, space, freight, capex, opex, net, payback: net > 0 ? capex / net * 12 : Infinity, roi3: capex > 0 ? (3 * net - capex) / capex : null };
+  }
+  function runRoi() {
+    $('roi-note').textContent = 'Running 12 simulated weeks…';
+    const base = parBefore ? Object.assign({}, parBefore) : Object.assign({}, PAR);
+    const jobs = [['base', []]].concat(IMPROVEMENTS.map(im => [im.id, [im.id]]), [['all', IMPROVEMENTS.map(im => im.id)]]);
+    const out = {}; let k = 0;
+    const next = () => {
+      if (k >= jobs.length) { roiRuns = out; renderRoi(); return; }
+      const [id, ids] = jobs[k++], p = Object.assign({}, base);
+      ids.forEach(x => IMPROVEMENTS.find(im => im.id === x).apply(p));
+      out[id] = runScenario(p, 168);
+      $('roi-note').textContent = 'Running simulated weeks… ' + k + ' of ' + jobs.length;
+      setTimeout(next, 0);
+    };
+    setTimeout(next, 30);
+  }
+  function renderRoiInputs() {
+    const box = $('roi-inputs'); box.replaceChildren();
+    const lab = document.createElement('label'); lab.htmlFor = 'roi-cur'; lab.textContent = 'Currency';
+    const selc = document.createElement('select'); selc.id = 'roi-cur';
+    ['€', '$', '£', 'RM'].forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; if (c === ROI_A.cur) o.selected = true; selc.appendChild(o); });
+    selc.addEventListener('change', () => { ROI_A.cur = selc.value; renderRoi(); });
+    box.append(lab, selc);
+    Object.keys(ROI_A_LABEL).forEach(k => {
+      const l = document.createElement('label'); l.htmlFor = 'roi-' + k; l.textContent = ROI_A_LABEL[k];
+      const i = document.createElement('input'); i.type = 'number'; i.id = 'roi-' + k; i.step = 'any'; i.value = ROI_A[k];
+      i.addEventListener('input', () => { const v = Number(i.value); if (isFinite(v)) { ROI_A[k] = v; renderRoi(); } });
+      box.append(l, i);
+    });
+    const t = $('roi-cost'); t.replaceChildren();
+    const hr = document.createElement('tr'); ['Improvement', 'Invest', 'Cost / yr'].forEach((h, j) => { const th = document.createElement('th'); th.textContent = h; if (j) th.className = 'n'; hr.appendChild(th); }); t.appendChild(hr);
+    IMPROVEMENTS.forEach(im => {
+      const tr = document.createElement('tr'), a = document.createElement('td'); a.textContent = im.title; tr.appendChild(a);
+      [0, 1].forEach(j => { const td = document.createElement('td'); td.className = 'n'; const i = document.createElement('input'); i.type = 'number'; i.step = '1000'; i.value = ROI_COST[im.id][j];
+        i.setAttribute('aria-label', im.title + (j ? ' running cost per year' : ' investment'));
+        i.addEventListener('input', () => { const v = Number(i.value); if (isFinite(v)) { ROI_COST[im.id][j] = v; renderRoi(); } }); td.appendChild(i); tr.appendChild(td); });
+      t.appendChild(tr);
+    });
+  }
+  function renderRoi() {
+    if (!roiRuns) return;
+    const base = roiRuns.base;
+    const rows = IMPROVEMENTS.map(im => Object.assign({ im }, roiOf(roiRuns[im.id], base, [im.id]))).sort((a, b) => b.net - a.net);
+    const all = roiOf(roiRuns.all, base, IMPROVEMENTS.map(im => im.id));
+    // KPI cards for the whole package
+    const kb = $('roi-kpis'); kb.replaceChildren();
+    const card = (k, v) => { const d = document.createElement('div'); d.className = 'kpi'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const b = document.createElement('span'); b.className = 'v'; b.textContent = v; d.append(a, b); kb.appendChild(d); };
+    card('Package investment', money(all.capex)); card('Net benefit a year', money(all.net));
+    card('Payback', isFinite(all.payback) ? all.payback.toFixed(1) + ' months' : 'none');
+    card('3-year ROI', all.roi3 === null ? '–' : Math.round(all.roi3 * 100) + '%');
+    card('Extra sets a year', fmt(all.extraSets));
+    // chart: net annual benefit per improvement
+    const box = $('roi-chart'); box.replaceChildren();
+    // one scale for gains and losses; the zero line sits where the largest loss leaves room for its bar
+    const W = 760, rowH = 26, H = 20 + rows.length * rowH, x0 = 232, x1 = 600;
+    const maxPos = Math.max(0, ...rows.map(r => r.net)), maxNeg = Math.max(0, ...rows.map(r => -r.net));
+    const scale = (x1 - x0) / Math.max(1, maxPos + maxNeg), zero = x0 + maxNeg * scale;
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Net annual benefit by improvement' }, box);
+    sv('line', { x1: zero, x2: zero, y1: 6, y2: H - 6, class: 'pa-grid' }, svg);
+    rows.forEach((r, i) => {
+      const y = 12 + i * rowH, w = Math.abs(r.net) * scale;
+      sv('text', { x: x0 - 8, y: y + 13, 'text-anchor': 'end', class: 'pa-lab' }, svg, r.im.title);
+      sv('rect', { x: r.net >= 0 ? zero : zero - w, y: y + 2, width: Math.max(1, w), height: 16, rx: 2, class: r.net >= 0 ? 'rb-pos' : 'rb-neg' }, svg);
+      sv('text', { x: (r.net >= 0 ? zero + w : zero) + 6, y: y + 14, class: 'pa-val' }, svg, money(r.net) + (isFinite(r.payback) && r.capex > 0 ? ' · payback ' + r.payback.toFixed(1) + ' mo' : r.net > 0 ? ' · no investment' : ''));
+    });
+    // table
+    const t = $('roi-tbl'); t.replaceChildren();
+    const hr = document.createElement('tr'); ['Improvement', 'Invest', 'Extra sets / yr', 'Net benefit / yr', 'Payback', '3-yr ROI'].forEach((h, j) => { const th = document.createElement('th'); th.textContent = h; if (j) th.className = 'n'; hr.appendChild(th); }); t.appendChild(hr);
+    const addRow = (name, r, cls) => {
+      const tr = document.createElement('tr'); if (cls) tr.className = cls;
+      [name, money(r.capex), fmt(r.extraSets), money(r.net), isFinite(r.payback) ? (r.capex > 0 ? r.payback.toFixed(1) + ' mo' : 'immediate') : 'none', r.roi3 === null ? (r.net > 0 ? 'no investment' : '–') : Math.round(r.roi3 * 100) + '%']
+        .forEach((v, j) => { const td = document.createElement('td'); td.textContent = v; if (j) td.className = 'n' + (j === 3 ? (r.net >= 0 ? ' pos' : ' neg') : ''); tr.appendChild(td); });
+      t.appendChild(tr);
+    };
+    rows.forEach(r => addRow(r.im.title, r));
+    addRow('All ten together', all, 'tot');
+    $('roi-note').textContent = 'Each improvement is simulated alone for a week against the same baseline (' + (parBefore ? 'the settings before any change was applied' : 'the current settings') + '); "all ten together" is its own run, so it includes how the changes interact. '
+      + 'Extra output is valued at the contribution margin and assumed to sell. Resin saved on rejects uses 42.5 g a part. The flex line counts the hours of a ' + ROI_A.crew + '-person crew freed while line 4 stands by; that is cash only if those hours are redeployed or a hire is avoided. Positive release frees 92 m² of hold. Extra trucks cost freight without adding output, so add them only when output rises. '
+      + 'Costs and margins are planning assumptions: edit them on the right and the table updates at once.';
+  }
+  $('roi-rerun').addEventListener('click', () => { roiRuns = null; runRoi(); });
+
+  // ---------- report overlay ----------
+  let lastFocus = null;
+  function openReport(tab) {
+    lastFocus = document.activeElement; $('ovl').hidden = false;
+    setTab(tab); $('ovl-close').focus();
+  }
+  function setTab(tab) {
+    $('tab-vsm').setAttribute('aria-pressed', String(tab === 'vsm')); $('tab-roi').setAttribute('aria-pressed', String(tab === 'roi'));
+    $('vsm-pane').hidden = tab !== 'vsm'; $('roi-pane').hidden = tab !== 'roi';
+    if (tab === 'vsm') showVsm();
+    else { renderRoiInputs(); if (!roiRuns) runRoi(); else renderRoi(); }
+  }
+  function closeReport() { $('ovl').hidden = true; if (lastFocus) lastFocus.focus(); }
+  $('open-vsm').addEventListener('click', () => openReport('vsm'));
+  $('open-roi').addEventListener('click', () => openReport('roi'));
+  $('tab-vsm').addEventListener('click', () => setTab('vsm'));
+  $('tab-roi').addEventListener('click', () => setTab('roi'));
+  $('ovl-close').addEventListener('click', closeReport);
+  $('ovl').addEventListener('click', e => { if (e.target === $('ovl')) closeReport(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ovl').hidden) closeReport(); });
+  // applied or undone improvements change the baseline: drop cached runs
+  ['imp-run', 'imp-undo'].forEach(id => $(id).addEventListener('click', () => { roiRuns = null; vsmFuture = null; }));
 
   function simFrame(dt) {
     if (running) advance(dt * speed);

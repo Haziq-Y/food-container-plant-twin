@@ -11,7 +11,7 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 | File | What it is |
 | --- | --- |
 | [`index.html`](index.html) | The interactive 3D model and simulation. It is a single page with no build step. |
-| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes and the improvement plan. |
+| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes, the improvement plan, the value stream map and the ROI case. |
 | [`docs/block-layout.png`](docs/block-layout.png) | Block layout drawing of the 126 × 72 m building. |
 
 ## The plant at a glance
@@ -33,6 +33,8 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
   - Rack and release-hold stock is live.
   - Speeds run from real time up to 20 simulated minutes per second.
 - **OEE reporting:** OEE per press and for the moulding hall (availability × performance × quality), a shift OEE report, an OEE trend by shift and a downtime Pareto by loss or by press.
+- **Value stream map:** drawn live from the simulation, with processes, cycle times, uptime, inventory triangles, information flow and a timeline of lead time against value-added time. It switches between the current state and a future state with all ten improvements.
+- **ROI of the improvements:** each improvement is simulated for a week and priced. You get investment, extra sets, net annual benefit, payback and 3-year ROI per change and for the whole package, and every cost and margin assumption is editable.
 - **AI CEO walk-through:** an avatar walks all 12 areas, reads the live data and lists findings.
 - **Planner area check:** the planner scores 10 areas from 0 to 100 against targets, shows a floor heatmap and ranks the weak areas.
 - **Test and apply improvements:**
@@ -53,4 +55,4 @@ The AI CEO's **Ask Claude for an improvement plan** button only appears when the
 
 ## Assumptions
 
-All figures, from press tonnages and cycle times to failure rates, improvement effects and area score targets, are planning assumptions for a generic plant. They are not data from a real site or brand. Check them against real equipment and press data before using them for investment decisions.
+All figures, from press tonnages and cycle times to failure rates, improvement effects, area score targets, investment costs and margins, are planning assumptions for a generic plant. They are not data from a real site or brand. Check them against real equipment and press data before using them for investment decisions.
