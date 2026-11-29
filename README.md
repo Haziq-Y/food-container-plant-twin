@@ -56,3 +56,7 @@ The AI CEO's **Ask Claude for an improvement plan** button only appears when the
 ## Assumptions
 
 All figures, from press tonnages and cycle times to failure rates, improvement effects, area score targets, investment costs and margins, are planning assumptions for a generic plant. They are not data from a real site or brand. Check them against real equipment and press data before using them for investment decisions.
+
+## Licence
+
+Copyright © 2026 Haziq-Y. All rights reserved. You may view this repository and the live site, but you may not copy, modify or redistribute the work without written permission. See [`LICENSE`](LICENSE).

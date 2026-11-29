@@ -1,0 +1,21 @@
+Copyright (c) 2026 Haziq-Y. All rights reserved.
+
+This repository and everything in it, including the 3D model and simulation
+(index.html), the layout plan (LAYOUT-PLAN.md), the README and the images in
+docs/, are the property of the copyright holder.
+
+You may view this repository and its published GitHub Pages site. GitHub's
+Terms of Service also let GitHub users view and fork public repositories on
+GitHub itself.
+
+No other permission is granted. Without prior written permission from the
+copyright holder you may not copy, modify, merge, publish, distribute,
+sublicense or sell any part of this work, or use it to create derived works,
+except where the law allows it.
+
+Third-party software: the page loads three.js (https://threejs.org/), which is
+released under the MIT licence by its own authors, from public CDNs. It is not
+included in this repository and is not covered by this notice.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. All figures in it
+are planning assumptions, not engineering, financial or investment advice.
