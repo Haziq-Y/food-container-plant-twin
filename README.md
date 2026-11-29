@@ -1,0 +1,56 @@
+# Food-container plant digital twin
+
+A layout plan and interactive 3D digital twin of a mid-size plant making plastic food-storage containers: tubs with snap-on lids. The plant has 10 injection presses, 4 assembly and packing lines, an AGV loop, forklift logistics and a food-contact hygiene zone.
+
+**Live 3D model:** https://haziq-y.github.io/food-container-plant-twin/
+
+![3D model of the plant, seen from above with the planner's area heatmap](docs/3d-model-screenshot.jpg)
+
+## What is in this repository
+
+| File | What it is |
+| --- | --- |
+| [`index.html`](index.html) | The interactive 3D model and simulation. It is a single page with no build step. |
+| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes and the improvement plan. |
+| [`docs/block-layout.png`](docs/block-layout.png) | Block layout drawing of the 126 × 72 m building. |
+
+## The plant at a glance
+
+- **Building:** 126 × 72 m, 9,072 m², with material flowing in a U from the goods-in docks (south-west) through moulding (north) to dispatch (south-east).
+- **Moulding:** 6 base presses with in-mould labelling and 4 two-shot lid presses with a moulded TPE seal, served by a 10 t bridge crane.
+- **Assembly:** 4 lines with lid fitting, vision check, cartoning, palletising and stretch wrapping.
+- **Logistics:** a one-way AGV loop for bases, an enclosed overhead lid conveyor, a QC release hold, a 1,500-pallet warehouse, and reach trucks and forklifts that stay in the storage zones.
+- **Output:** about 35 million sets a year at 80 % OEE.
+
+## What the 3D model does
+
+- **To-scale 3D plant:** every press, assembly station, rack, utility unit, vehicle and person, with views, labels, flow arrows, routes, the hygiene boundary and click-for-details on any machine.
+- **Live production simulation:**
+  - Presses have breakdowns, changeovers, minor stops and rejects.
+  - AGVs run a one-way loop with spacing and queueing.
+  - Forklifts move pallets from the lines to the release hold, the racking and the trucks, and handle goods-in deliveries.
+  - 15 workers walk their routes, and technicians walk to presses that break down.
+  - Rack and release-hold stock is live.
+  - Speeds run from real time up to 20 simulated minutes per second.
+- **OEE reporting:** OEE per press and for the moulding hall (availability × performance × quality), a shift OEE report, an OEE trend by shift and a downtime Pareto by loss or by press.
+- **AI CEO walk-through:** an avatar walks all 12 areas, reads the live data and lists findings.
+- **Planner area check:** the planner scores 10 areas from 0 to 100 against targets, shows a floor heatmap and ranks the weak areas.
+- **Test and apply improvements:**
+  - Ten improvements, such as preventive maintenance, quick mould change, SPC, positive release, a flex line, a third AGV and colour-wheel scheduling.
+  - Each can be compared over a simulated week against the current plant, using the same breakdowns in both runs, then applied to the live simulation or undone.
+
+## Run it
+
+Open the [live model](https://haziq-y.github.io/food-container-plant-twin/), or open `index.html` in a browser. A local web server also works, for example:
+
+```powershell
+npx serve .
+```
+
+The page loads [three.js](https://threejs.org/) r128 from public CDNs, so it needs an internet connection.
+
+The AI CEO's **Ask Claude for an improvement plan** button only appears when the page is opened inside Claude. The walk-through findings, the planner check and the improvement comparisons all work anywhere.
+
+## Assumptions
+
+All figures, from press tonnages and cycle times to failure rates, improvement effects and area score targets, are planning assumptions for a generic plant. They are not data from a real site or brand. Check them against real equipment and press data before using them for investment decisions.

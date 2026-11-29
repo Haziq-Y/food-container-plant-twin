@@ -1,0 +1,2431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,Segoe UI,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Container Plant 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: full-height viewer — 3D plant on the left, control and detail panel on the right; stacks on phones. */
+:root {
+  --bg: #e8ecf0;
+  --panel: #ffffff;
+  --fg: #16202a;
+  --muted: #5a6774;
+  --line: #d2d9e0;
+  --accent: #1f67c4;
+  --accent-soft: #e1ebf8;
+  --scene: #d5dde5;
+  --tip-bg: #16202a;
+  --tip-fg: #f2f5f8;
+  --good: #2b9353; --warn: #c97d00; --bad: #cc3b31; --idle: #7f8b98;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161c; --panel: #1a2129; --fg: #e5eaef; --muted: #93a0ad; --line: #2c3540;
+    --accent: #5d9cf0; --accent-soft: #1d2d42; --scene: #1b232c; --tip-bg: #eef2f6; --tip-fg: #121820;
+    --good: #4cc27a; --warn: #f0a92e; --bad: #ef6a5f; --idle: #7d8a97;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161c; --panel: #1a2129; --fg: #e5eaef; --muted: #93a0ad; --line: #2c3540;
+  --accent: #5d9cf0; --accent-soft: #1d2d42; --scene: #1b232c; --tip-bg: #eef2f6; --tip-fg: #121820;
+    --good: #4cc27a; --warn: #f0a92e; --bad: #ef6a5f; --idle: #7d8a97;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; }
+.app {
+  height: 100%; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px;
+  padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 13px; }
+.sub b { font-family: var(--font-mono); font-weight: 500; color: var(--fg); }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
+.viewport { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--scene); min-height: 0; }
+.viewport canvas { display: block; width: 100%; height: 100%; outline: none; }
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.hint { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; pointer-events: none; }
+.tip { position: absolute; pointer-events: none; background: var(--tip-bg); color: var(--tip-fg); font-size: 12px; padding: 6px 8px; border-radius: 6px; max-width: 240px; transform: translate(12px, 12px); z-index: 5; }
+.tip small { display: block; opacity: 0.75; margin-top: 2px; }
+.zlabel { font-family: var(--font-display); font-size: 12px; font-weight: 600; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; white-space: nowrap; display: flex; gap: 6px; align-items: baseline; }
+.zlabel span { font-family: var(--font-mono); font-weight: 400; font-size: 11px; color: var(--muted); }
+.zlabel.out { opacity: 0.9; }
+.flab { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 12px/22px var(--font-display); text-align: center; box-shadow: 0 0 0 2px var(--panel); }
+.is-off { display: none !important; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.panel h2 { font-family: var(--font-display); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+button.v { font: 500 13px var(--font-body); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; cursor: pointer; text-align: left; }
+button.v:hover { border-color: var(--accent); }
+button.v[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggles { display: grid; gap: 6px; }
+.toggles label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.toggles input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.sel { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 64px; }
+.sel h3 { font-family: var(--font-display); font-size: 15px; margin: 0 0 2px; }
+.sel .z { font-size: 12px; color: var(--accent); margin-bottom: 6px; }
+.sel p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg); }
+.sel .empty { color: var(--muted); font-size: 13px; }
+.zones { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.zones button { width: 100%; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; background: none; border: 0; padding: 5px 4px; border-radius: 5px; color: var(--fg); font: 13px var(--font-body); cursor: pointer; text-align: left; }
+.zones button:hover { background: var(--accent-soft); }
+.sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.15); }
+.num { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; font-size: 13px; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0; }
+.kpis { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.kpi { flex: 0 0 auto; width: max-content; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; display: grid; gap: 1px; min-width: 58px; }
+.kpi .k { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.kpi .v { font-family: var(--font-mono); font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi.hero .v { font-size: 19px; color: var(--accent); }
+.simbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: 500 12px var(--font-body); background: transparent; color: var(--fg); border: 0; border-left: 1px solid var(--line); padding: 6px 8px; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+button.act { font: 600 12px var(--font-body); border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; min-width: 64px; }
+button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); background: transparent; color: var(--fg); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { padding: 4px 2px; border-bottom: 1px solid var(--line); text-align: left; }
+.tbl th { font-weight: 500; color: var(--muted); font-size: 11px; }
+.tbl .n { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tbl tbody tr { cursor: pointer; }
+.tbl tbody tr:hover td { background: var(--accent-soft); }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; white-space: nowrap; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--idle); }
+.st-run i { background: var(--good); } .st-down i { background: var(--bad); } .st-co i { background: var(--warn); } .st-blk i, .st-starved i { background: var(--idle); } .st-standby i { background: var(--accent); }
+.buf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; font-size: 12.5px; align-items: center; }
+.buf .num { color: var(--fg); }
+.bar { grid-column: 1 / -1; height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+.bar b { display: block; height: 100%; background: var(--accent); width: 0; }
+.log { list-style: none; margin: 0; padding: 0; font-size: 12px; display: grid; gap: 4px; }
+.log li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+.log time { font-family: var(--font-mono); color: var(--muted); font-size: 11px; white-space: nowrap; }
+.log .bad { color: var(--bad); } .log .warn { color: var(--warn); } .log .good { color: var(--good); }
+.sl { display: grid; gap: 2px; font-size: 12.5px; margin-bottom: 8px; }
+.sl span { display: flex; justify-content: space-between; gap: 8px; }
+.sl output { font-family: var(--font-mono); color: var(--muted); }
+.sl input { width: 100%; accent-color: var(--accent); margin: 0; }
+.live { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.live div { display: grid; }
+.live small { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.live b { font-family: var(--font-mono); font-weight: 500; font-size: 13px; }
+.live .wide { grid-column: 1 / -1; font-size: 12px; }
+.tbl tr.on td { background: var(--accent-soft); }
+.pareto { margin-top: 8px; }
+.pareto svg { width: 100%; height: auto; display: block; }
+.pa-bar { fill: var(--accent); }
+.pa-line { fill: none; stroke: var(--warn); stroke-width: 2; }
+.pa-dot { fill: var(--warn); stroke: var(--panel); stroke-width: 1; }
+.pa-grid { stroke: var(--line); stroke-width: 1; }
+.pa-ref { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.pa-ax { fill: var(--muted); font: 9.5px var(--font-mono); }
+.pa-lab { fill: var(--fg); font: 10px var(--font-body); }
+.pa-val { fill: var(--fg); font: 500 9.5px var(--font-mono); }
+.tr-oee { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+.tr-area { fill: var(--accent); opacity: 0.1; }
+.tr-a { fill: none; stroke: var(--good); stroke-width: 1.4; }
+.tr-p { fill: none; stroke: var(--warn); stroke-width: 1.4; }
+.tr-q { fill: none; stroke: var(--idle); stroke-width: 1.4; }
+.tr-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1.2; }
+.tr-now { fill: var(--panel); stroke: var(--accent); stroke-width: 1.8; }
+.tr-sel { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0.5; }
+.tr-hit { fill: transparent; cursor: pointer; }
+.lg-line { height: 0 !important; border-top: 2px solid var(--accent); vertical-align: 3px !important; }
+.chkl { display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+.chkl input { accent-color: var(--accent); margin: 0; }
+.finds { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.find { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer; display: grid; gap: 3px; }
+.find:hover, .find:focus-visible { border-color: var(--accent); outline: none; }
+.find .hd { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 600; }
+.find .hd .num { margin-left: auto; font-weight: 400; }
+.find p { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.sev { font: 600 9.5px var(--font-body); text-transform: uppercase; letter-spacing: 0.06em; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; }
+.sev-act { color: var(--bad); } .sev-watch { color: var(--warn); } .sev-good { color: var(--good); } .sev-idea { color: var(--accent); }
+.ai-bar { margin-top: 8px; }
+.ai-out { margin-top: 8px; display: grid; gap: 8px; font-size: 13px; line-height: 1.45; }
+.ai-out p { margin: 0; }
+.ai-out ol { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.ai-out .meta { color: var(--muted); font-size: 12px; }
+.ai-h { font-family: var(--font-display); font-size: 14px; margin: 0; }
+.improve { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.improve .note { margin: 0; }
+.imp-list { display: grid; gap: 6px; }
+.imp { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 12.5px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.imp:hover { border-color: var(--accent); }
+.imp input { accent-color: var(--accent); margin: 2px 0 0; width: 15px; height: 15px; }
+.imp b { display: block; font-size: 12.5px; }
+.imp .chg { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg); }
+.imp .why { color: var(--muted); }
+.imp.applied { cursor: default; background: var(--accent-soft); }
+.imp .tags { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.src { font: 600 9px var(--font-body); text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; }
+.src-ceo { color: var(--accent); } .src-planner { color: var(--good); }
+.imp.applied b::after { content: " · applied"; color: var(--good); font-weight: 500; }
+.cmp td.better { color: var(--good); font-weight: 600; }
+.cmp td.worse { color: var(--bad); font-weight: 600; }
+.cmp tr.grp td { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 8px; }
+.cmp tbody tr { cursor: default; }
+.cmp tbody tr:hover td { background: none; }
+.headline { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.tr-mark { stroke: var(--good); stroke-width: 1.4; stroke-dasharray: 4 3; }
+.tr-mark-t { fill: var(--good); font: 600 9.5px var(--font-body); }
+.ceo-bubble { max-width: 240px; background: var(--panel); color: var(--fg); border: 1.5px solid var(--accent); border-radius: 10px; padding: 3px 8px; font-size: 12px; line-height: 1.35; display: grid; gap: 2px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); pointer-events: none; }
+.ceo-bubble b { font-family: var(--font-display); font-size: 11.5px; color: var(--accent); }
+.ceo-bubble.pl { border-color: var(--good); }
+.ceo-bubble.pl b { color: var(--good); }
+.pl-badge { font: 600 12px var(--font-mono); color: #fff; padding: 2px 8px; border-radius: 999px; pointer-events: none; box-shadow: 0 0 0 2px var(--panel); }
+.pl-badge.sev-good { background: var(--good); color: #fff; }
+.pl-badge.sev-watch { background: var(--warn); color: #fff; }
+.pl-badge.sev-act { background: var(--bad); color: #fff; }
+#pl-tbl td .sev { display: inline-block; min-width: 28px; text-align: center; }
+.pl-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.pl-list .meta { color: var(--muted); font-size: 12px; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--muted); margin: 4px 0 6px; }
+.legend-row i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.lg-bar { background: var(--accent); border-radius: 2px; }
+.lg-dot { background: var(--warn); border-radius: 50%; }
+.lg-ref { height: 0 !important; border-top: 1px dashed var(--muted); vertical-align: 3px !important; }
+.err { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  .app { height: auto; }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .viewport { height: 62vh; min-height: 340px; }
+  .panel { overflow: visible; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>Plastic food-container plant · 3D layout</h1>
+    <div class="sub">Main building <b>126 × 72 m</b> · <b>9,072 m²</b> · 10 presses · 4 assembly lines · live production and OEE simulation</div>
+  </header>
+  <div class="main">
+    <div class="viewport" id="viewport">
+      <div class="tip" id="tip" hidden></div>
+      <div class="hint" id="hint">Drag to orbit · scroll to zoom · click a machine for details</div>
+      <div class="kpis" aria-live="off">
+        <div class="kpi hero"><span class="k">Press OEE</span><span class="v" id="k-oee">–</span></div>
+        <div class="kpi"><span class="k">Avail. · Perf. · Quality</span><span class="v"><span id="k-a">–</span> · <span id="k-p">–</span> · <span id="k-q">–</span></span></div>
+        <div class="kpi"><span class="k">Sets / h</span><span class="v" id="k-rate">–</span></div>
+        <div class="kpi"><span class="k">Sim time · <span id="k-speed">–</span></span><span class="v" id="k-sim">–</span></div>
+        <div class="kpi"><span class="k">Real time</span><span class="v" id="k-real">–</span></div>
+      </div>
+    </div>
+    <aside class="panel" aria-label="Model controls">
+      <section>
+        <h2>Production simulation</h2>
+        <div class="simbar">
+          <button class="act" id="sim-play" type="button">Pause</button>
+          <div class="seg" role="group" aria-label="Simulation speed">
+            <button type="button" id="spd-1" data-s="1" aria-pressed="false">Real time</button>
+            <button type="button" id="spd-60" data-s="60" aria-pressed="false">1 min/s</button>
+            <button type="button" id="spd-300" data-s="300" aria-pressed="true">5 min/s</button>
+            <button type="button" id="spd-1200" data-s="1200" aria-pressed="false">20 min/s</button>
+          </div>
+          <button class="ghost" id="sim-reset" type="button">Reset</button>
+        </div>
+      </section>
+      <section>
+        <h2>AI CEO walk-through</h2>
+        <div class="simbar">
+          <button class="act" id="ceo-go" type="button">Start walk-through</button>
+          <label class="chkl" for="ceo-follow"><input type="checkbox" id="ceo-follow" checked> Follow with camera</label>
+        </div>
+        <p class="note" id="ceo-status">The AI CEO walks the whole plant, stops at 12 points, reads the live data at each one and notes what to improve.</p>
+        <ol class="finds" id="ceo-finds"></ol>
+        <div class="simbar ai-bar">
+          <button class="ghost" id="ceo-ask" type="button" hidden>Ask Claude for an improvement plan</button>
+          <button class="ghost" id="ceo-stop" type="button" hidden>Stop</button>
+        </div>
+        <div class="ai-out" id="ceo-ai" aria-live="polite"></div>
+        <div class="improve">
+          <h3 class="ai-h">Apply the improvements</h3>
+          <p class="note">Each change comes from a walk-through finding. Compare runs the plant twice for a week with the same breakdowns and random events, once as it is now and once with the ticked changes, then you can apply them to the live simulation.</p>
+          <div class="simbar">
+            <button class="ghost" id="imp-pick-ceo" type="button">Tick the AI CEO's</button>
+            <button class="ghost" id="imp-pick-pl" type="button">Tick the planner's</button>
+            <button class="ghost" id="imp-pick-none" type="button">Clear</button>
+          </div>
+          <div class="imp-list" id="imp-list"></div>
+          <div class="simbar">
+            <button class="act" id="imp-run" type="button">Compare one week: now vs improved</button>
+            <button class="ghost" id="imp-undo" type="button" hidden>Undo applied changes</button>
+          </div>
+          <div class="ai-out" id="imp-out" aria-live="polite"></div>
+        </div>
+      </section>
+      <section>
+        <h2>Planner area check</h2>
+        <div class="simbar">
+          <button class="act" id="pl-go" type="button">Start area check</button>
+          <label class="chkl" for="pl-heat"><input type="checkbox" id="pl-heat" checked> Heatmap on the floor</label>
+        </div>
+        <p class="note" id="pl-status">The planner walks every production and logistics area and scores it from 0 to 100 against a target: below 60 needs action, 60–79 needs watching. Scores use the live simulation, so applied improvements change them.</p>
+        <table class="tbl" id="pl-tbl">
+          <thead><tr><th>Area</th><th class="n">Score</th><th>Measure</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="ai-out" id="pl-out" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>Views</h2>
+        <div class="views" id="views">
+          <button class="v" id="view-overview" data-view="overview" aria-pressed="true">Overview</button>
+          <button class="v" id="view-plan" data-view="plan" aria-pressed="false">Top plan</button>
+          <button class="v" id="view-incoming" data-view="incoming" aria-pressed="false">Goods-in, blending</button>
+          <button class="v" id="view-moulding" data-view="moulding" aria-pressed="false">Moulding hall</button>
+          <button class="v" id="view-assembly" data-view="assembly" aria-pressed="false">Assembly, QC</button>
+          <button class="v" id="view-warehouse" data-view="warehouse" aria-pressed="false">Warehouse, dispatch</button>
+        </div>
+      </section>
+      <section>
+        <h2>Presses · OEE since reset</h2>
+        <table class="tbl" id="press-tbl">
+          <thead><tr><th>Press</th><th>Status</th><th class="n">A</th><th class="n">P</th><th class="n">Q</th><th class="n">OEE</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Shift OEE report</h2>
+        <table class="tbl" id="shift-tbl">
+          <thead><tr><th>Shift</th><th class="n">OEE</th><th class="n">A</th><th class="n">P</th><th class="n">Q</th><th class="n">Sets</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note">Press OEE per shift: A 06–14, B 14–22, C 22–06. Click a shift to see its losses in the Pareto below.</p>
+      </section>
+      <section>
+        <h2>OEE trend by shift</h2>
+        <div class="seg" role="group" aria-label="Lines shown">
+          <button type="button" id="tr-oee" aria-pressed="true">OEE</button>
+          <button type="button" id="tr-apq" aria-pressed="false">OEE with A, P, Q</button>
+        </div>
+        <div class="pareto" id="trend"></div>
+        <div class="legend-row" id="trend-legend"></div>
+        <p class="note" id="trend-note"></p>
+      </section>
+      <section>
+        <h2>Downtime Pareto</h2>
+        <div class="simbar">
+          <div class="seg" role="group" aria-label="Group losses by">
+            <button type="button" id="pa-reason" aria-pressed="true">By loss</button>
+            <button type="button" id="pa-machine" aria-pressed="false">By press</button>
+          </div>
+          <div class="seg" role="group" aria-label="Period">
+            <button type="button" id="pa-shift" aria-pressed="true">This shift</button>
+            <button type="button" id="pa-all" aria-pressed="false">Since reset</button>
+          </div>
+        </div>
+        <div class="pareto" id="pareto"></div>
+        <div class="legend-row"><span><i class="lg-bar"></i>Lost press minutes</span><span><i class="lg-dot"></i>Cumulative share</span><span><i class="lg-ref"></i>80%</span></div>
+        <p class="note" id="pareto-note"></p>
+      </section>
+      <section>
+        <h2>Assembly lines</h2>
+        <table class="tbl" id="line-tbl">
+          <thead><tr><th>Line</th><th>Status</th><th class="n">Avail.</th><th class="n">Sets made</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Forklifts</h2>
+        <table class="tbl" id="fl-tbl">
+          <thead><tr><th>Truck</th><th>Doing</th><th class="n">Moves</th><th class="n">Busy</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Flow and buffers</h2>
+        <div class="buf" id="buf"></div>
+      </section>
+      <section>
+        <h2>Selected</h2>
+        <div class="sel" id="sel"><div class="empty">Click a machine in the model, or a row above, to see what it does.</div></div>
+      </section>
+      <section>
+        <h2>Scenario</h2>
+        <label class="sl" for="s-mtbf"><span>Mean time between breakdowns <output id="o-mtbf"></output></span><input type="range" id="s-mtbf" min="2" max="24" step="1" value="8"></label>
+        <label class="sl" for="s-mttr"><span>Mean repair time <output id="o-mttr"></output></span><input type="range" id="s-mttr" min="10" max="90" step="5" value="30"></label>
+        <label class="sl" for="s-co"><span>Colour or mould change every <output id="o-co"></output></span><input type="range" id="s-co" min="4" max="48" step="2" value="16"></label>
+        <label class="sl" for="s-colen"><span>Change length <output id="o-colen"></output></span><input type="range" id="s-colen" min="15" max="120" step="5" value="45"></label>
+        <label class="sl" for="s-perf"><span>Cycle speed vs ideal <output id="o-perf"></output></span><input type="range" id="s-perf" min="80" max="100" step="1" value="93"></label>
+        <label class="sl" for="s-rej"><span>Reject rate <output id="o-rej"></output></span><input type="range" id="s-rej" min="0" max="8" step="0.5" value="2"></label>
+        <label class="sl" for="s-agv"><span>AGVs in service <output id="o-agv"></output></span><input type="range" id="s-agv" min="1" max="3" step="1" value="2"></label>
+        <p class="note">Base presses: 4 cavities at 15 s ideal. Lid presses: 4 cavities at 10 s. Assembly lines run up to 1,700 sets/h. AGVs carry 192 bases a trip (two tote stacks) at 1 m/s, with 45 s to load and 45 s to unload. Pallets hold 960 sets; a reach truck takes each one from the line pick-up to the release hold, and after 4 h another puts it away in the racking. A truck arrives every 4 h and a third reach truck loads it. On the goods-in side, forklifts unload a 16-pallet delivery every 8 h and take an octabin to the tipping station every 2.5 h. Forklifts drive at 2 m/s and take 20 s to lift or set down. A line stops if two pallets wait at its pick-up. Real time runs one simulated second per second, and the sim clock reads the actual time when each run starts. Each run starts with a 24-hour warm-up (three shifts), so the shift report and trend have history straight away; "since reset" figures include it. Try 1 AGV to see the base presses block.</p>
+      </section>
+      <section>
+        <h2>Events</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+      <section>
+        <h2>Show</h2>
+        <div class="toggles">
+          <label><input type="checkbox" id="t-labels" checked> Area labels</label>
+          <label><input type="checkbox" id="t-flow" checked> Material flow, steps 1–6</label>
+          <label><input type="checkbox" id="t-routes" checked> AGV and pedestrian routes</label>
+          <label><input type="checkbox" id="t-hygiene" checked> Hygiene zone boundary</label>
+          <label><input type="checkbox" id="t-walls" checked> Outer walls</label>
+        </div>
+      </section>
+      <section>
+        <h2>Areas</h2>
+        <ul class="zones" id="zones"></ul>
+      </section>
+      <section>
+        <h2>Equipment in the model</h2>
+        <div class="counts" id="counts"></div>
+      </section>
+      <p class="note">Built from the block layout in the plant plan. Sizes and positions are to scale; machine shapes are simplified, and tonnages are planning assumptions.</p>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS2DRenderer.js"></script>
+<script>
+(function () {
+  const vp = document.getElementById('viewport');
+  if (!window.THREE || !THREE.OrbitControls || !THREE.CSS2DRenderer) {
+    const e = document.createElement('div'); e.className = 'err';
+    e.textContent = 'The 3D library did not load. Check your connection and reload the page.';
+    vp.appendChild(e); return;
+  }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- renderer, scene, camera ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  vp.prepend(renderer.domElement);
+  const labelRenderer = new THREE.CSS2DRenderer();
+  labelRenderer.domElement.className = 'labels';
+  vp.appendChild(labelRenderer.domElement);
+
+  const scene = new THREE.Scene();
+  function applyTheme() {
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || '#d5dde5';
+    scene.background = new THREE.Color(c);
+    scene.fog = new THREE.Fog(scene.background, 280, 560);
+  }
+  applyTheme();
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+  new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 1500);
+  camera.position.set(80, 92, 112);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  controls.minDistance = 6;
+  controls.maxDistance = 420;
+  controls.target.set(0, 0, 4);
+
+  scene.add(new THREE.HemisphereLight(0xf3f6fa, 0x7f857c, 0.78));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.82);
+  sun.position.set(55, 120, 85);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -115, right: 115, top: 95, bottom: -95, near: 10, far: 420 });
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+
+  // Plan coordinates: x east, z south, origin at the building's north-west corner (metres).
+  const world = new THREE.Group();
+  world.position.set(-63, 0, -36);
+  scene.add(world);
+
+  // ---------- geometry and material helpers ----------
+  const GB = new THREE.BoxGeometry(1, 1, 1);
+  const GC = new THREE.CylinderGeometry(1, 1, 1, 24);
+  const GK = new THREE.ConeGeometry(1, 1, 24);
+  // floor-painted chevron; its tip points along +z once laid flat
+  const CHEV = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.45, 0.3), new THREE.Vector2(0, -0.4), new THREE.Vector2(0.45, 0.3), new THREE.Vector2(0, 0.02)]));
+  const matCache = {};
+  function mt(hex, o) {
+    const k = hex + JSON.stringify(o || {});
+    if (!matCache[k]) matCache[k] = new THREE.MeshStandardMaterial(Object.assign({ color: hex, roughness: 0.72, metalness: 0.12 }, o || {}));
+    return matCache[k];
+  }
+  const glassy = (hex, op) => mt(hex, { transparent: true, opacity: op, depthWrite: false });
+  const M = {
+    frame: mt(0x46515c), body: mt(0xdfe4e8), blue: mt(0x2f6fb5), teal: mt(0x23968a), barrel: mt(0x9aa3ab, { metalness: 0.6, roughness: 0.35 }),
+    mould: mt(0x7b858e, { metalness: 0.7, roughness: 0.3 }), guard: glassy(0xa7cbe7, 0.26), robot: mt(0xf0b400), cab: mt(0x68737f),
+    conv: mt(0x56616c), steel: mt(0xb6bec5, { metalness: 0.5, roughness: 0.4 }), white: mt(0xf3f5f7), tote: mt(0x3a8bd0),
+    upright: mt(0x2d5c8b), beam: mt(0xe07a1a), pallet: mt(0xc29a62), carton: mt(0xc7a073), octa: mt(0xa9b3bc), dark: mt(0x2b323a),
+    green: mt(0x3c9a57), glass: glassy(0xbad6ea, 0.22), red: mt(0xc54a3e), chill: mt(0x8eb2cd), concrete: mt(0xc8cbcd),
+    wood: mt(0xb9905e), film: mt(0xe8eef3), agv: mt(0xe8662a), grass: mt(0x9db38b), asphalt: mt(0x7f868d), road: mt(0x666d74),
+    car: mt(0x8e98a3), mesh: glassy(0x5f6b77, 0.35), slab: mt(0xe3e6e9)
+  };
+  function bx(p, w, h, d, x, y, z, m, ry) {
+    const o = new THREE.Mesh(GB, m); o.scale.set(w, h, d); o.position.set(x, y + h / 2, z);
+    if (ry) o.rotation.y = ry;
+    o.castShadow = !m.transparent; o.receiveShadow = true; p.add(o); return o;
+  }
+  function cy(p, r, h, x, y, z, m, axis) {
+    const o = new THREE.Mesh(GC, m); o.scale.set(r, h, r);
+    if (axis === 'x') { o.rotation.z = Math.PI / 2; o.position.set(x, y, z); }
+    else if (axis === 'z') { o.rotation.x = Math.PI / 2; o.position.set(x, y, z); }
+    else o.position.set(x, y + h / 2, z);
+    o.castShadow = true; o.receiveShadow = true; p.add(o); return o;
+  }
+  function cone(p, r, h, x, y, z, m, down) {
+    const o = new THREE.Mesh(GK, m); o.scale.set(r, h, r); o.position.set(x, y + h / 2, z);
+    if (down) o.rotation.x = Math.PI;
+    o.castShadow = true; p.add(o); return o;
+  }
+  const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, 1);
+  function pipe(p, a, b, r, m) {
+    const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
+    const d = B.clone().sub(A), len = d.length();
+    const o = new THREE.Mesh(GC, m); o.scale.set(r, len, r);
+    o.position.copy(A).add(B).multiplyScalar(0.5);
+    o.quaternion.setFromUnitVectors(UP, d.normalize()); p.add(o); return o;
+  }
+  function slab(p, a, b, w, t, m) {
+    const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
+    const d = B.clone().sub(A), len = d.length();
+    const o = new THREE.Mesh(GB, m); o.scale.set(w, t, len);
+    o.position.copy(A).add(B).multiplyScalar(0.5);
+    o.quaternion.setFromUnitVectors(FWD, d.normalize()); o.castShadow = !m.transparent; o.receiveShadow = true; p.add(o); return o;
+  }
+  function path(p, pts, fn) { for (let i = 0; i < pts.length - 1; i++) fn(p, pts[i], pts[i + 1]); }
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // ---------- machine registry ----------
+  const pickables = [];
+  const counts = {};
+  function machine(name, zone, spec, x, z, ry, build, cat) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0;
+    build(g);
+    g.userData = { name, zone, spec };
+    world.add(g); pickables.push(g);
+    counts[cat] = (counts[cat] || 0) + 1;
+    return g;
+  }
+
+  // ---------- areas ----------
+  const COL = { p: 0xb9d0e5, s: 0xd8d2c3, n: 0xcfd5db, w: 0x9fd0aa, o: 0xc3c7ca };
+  const SW = { p: '#b9d0e5', s: '#d8d2c3', n: '#cfd5db', w: '#9fd0aa', o: '#c3c7ca' };
+  const ZONES = [
+    { n: 'Incoming store', x: 0, z: 12, w: 24, d: 60, a: '1,440', t: 's' },
+    { n: 'Conveying & blending', x: 0, z: 0, w: 24, d: 12, a: '288', t: 'p' },
+    { n: 'Injection moulding hall', x: 24, z: 0, w: 60, d: 26, a: '1,560', t: 'p' },
+    { n: 'Assembly & packing', x: 84, z: 0, w: 42, d: 16.43, a: '690', t: 'p' },
+    { n: 'QC lab', x: 84, z: 16.43, w: 18, d: 8, a: '144', t: 'p' },
+    { n: 'Release hold', x: 102, z: 16.43, w: 24, d: 8, a: '192', t: 's' },
+    { n: 'Finished goods warehouse', x: 84, z: 24.43, w: 42, d: 47.57, a: '1,998', t: 's' },
+    { n: 'Regrind', x: 24, z: 26, w: 14, d: 14, a: '196', t: 'n' },
+    { n: 'Mould store', x: 38, z: 26, w: 14, d: 14, a: '196', t: 's' },
+    { n: 'Mould shop', x: 52, z: 26, w: 18, d: 14, a: '252', t: 'n' },
+    { n: 'Changing & hygiene', x: 70, z: 26, w: 14, d: 14, a: '196', t: 'n' },
+    { n: 'Pedestrian spine', x: 24, z: 40, w: 60, d: 3, a: '180', t: 'w' },
+    { n: 'Spares', x: 24, z: 43, w: 14, d: 12, a: '168', t: 'n' },
+    { n: 'Charging', x: 24, z: 55, w: 14, d: 17, a: '238', t: 'n' },
+    { n: 'Expansion bay', x: 38, z: 43, w: 16, d: 29, a: '464', t: 'n' },
+    { n: 'Canteen', x: 54, z: 43, w: 16, d: 13, a: '208', t: 'n' },
+    { n: 'Toilets, first aid', x: 70, z: 43, w: 14, d: 13, a: '182', t: 'n' },
+    { n: 'Offices', x: 54, z: 56, w: 30, d: 16, a: '480', t: 'n' },
+    { n: 'Chillers, cooling towers', x: 24, z: -13, w: 30, d: 12, a: '360', t: 'o' },
+    { n: 'Compressed air', x: 54, z: -13, w: 16, d: 12, a: '192', t: 'o' },
+    { n: 'Electrics', x: 70, z: -13, w: 14, d: 12, a: '168', t: 'o' },
+    { n: 'Waste compound', x: -12, z: 56, w: 10, d: 14, a: '140', t: 'o' }
+  ];
+
+  // ground, yard, slab
+  bx(world, 230, 0.04, 170, 63, -0.12, 38, M.grass);
+  bx(world, 170, 0.04, 24, 63, -0.09, 84, M.asphalt);
+  bx(world, 170, 0.04, 4, 63, -0.07, 94, M.road);
+  bx(world, 22, 0.04, 30, -12, -0.09, 12, M.asphalt);
+  bx(world, 126, 0.04, 72, 63, -0.06, 36, M.concrete);
+
+  const labelObjs = [];
+  function addLabel(name, sub, x, y, z, cls) {
+    const d = document.createElement('div');
+    d.className = cls || 'zlabel';
+    const b = document.createElement('b'); b.textContent = name; d.appendChild(b);
+    if (sub) { const s = document.createElement('span'); s.textContent = sub; d.appendChild(s); }
+    const o = new THREE.CSS2DObject(d); o.position.set(x, y, z); world.add(o); labelObjs.push(o); return o;
+  }
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x55606b });
+  ZONES.forEach(zn => {
+    bx(world, zn.w - 0.1, 0.04, zn.d - 0.1, zn.x + zn.w / 2, -0.02, zn.z + zn.d / 2, mt(COL[zn.t]));
+    const y = 0.05, pts = [[zn.x, zn.z], [zn.x + zn.w, zn.z], [zn.x + zn.w, zn.z + zn.d], [zn.x, zn.z + zn.d], [zn.x, zn.z]];
+    const geo = new THREE.BufferGeometry().setFromPoints(pts.map(q => new THREE.Vector3(q[0], y, q[1])));
+    world.add(new THREE.Line(geo, edgeMat));
+    if (zn.n !== 'Pedestrian spine') {
+      const ly = zn.t === 'o' ? 7 : (['Injection moulding hall', 'Finished goods warehouse'].includes(zn.n) ? 11.5 : 6.5);
+      addLabel(zn.n, zn.a + ' m²', zn.x + zn.w / 2, ly, zn.z + zn.d / 2, zn.t === 'o' ? 'zlabel out' : 'zlabel');
+    }
+  });
+
+  // outer walls (glass-like, toggleable)
+  const wallG = new THREE.Group(); world.add(wallG);
+  const wallM = glassy(0xc3ccd4, 0.16);
+  bx(wallG, 126, 8, 0.3, 63, 0, 0, wallM);
+  bx(wallG, 0.3, 8, 72, 0, 0, 36, wallM);
+  bx(wallG, 0.3, 8, 72, 126, 0, 36, wallM);
+  bx(wallG, 126, 8, 0.3, 63, 0, 72, wallM);
+  // dock doors
+  [3, 8, 87, 93, 109, 115].forEach(dx => bx(world, 3.5, 4.2, 0.2, dx + 1.75, 0, 72.05, M.dark));
+
+  // ---------- builders ----------
+  function forklift(g, reach) {
+    bx(g, 1.1, 1.1, 2.0, 0, 0.25, 0, M.robot);
+    bx(g, 1.0, 0.1, 1.2, 0, 2.15, -0.1, M.dark);
+    [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.4], [0.45, 0.4]].forEach(q => bx(g, 0.07, 1.9, 0.07, q[0], 0.3, q[1], M.dark));
+    const mh = reach ? 4.2 : 2.6;
+    bx(g, 0.9, mh, 0.15, 0, 0.1, 1.1, M.dark);
+    bx(g, 0.12, 0.06, 1.1, -0.25, 0.15, 1.7, M.dark); bx(g, 0.12, 0.06, 1.1, 0.25, 0.15, 1.7, M.dark);
+    [[-0.5, -0.65], [0.5, -0.65], [-0.5, 0.6], [0.5, 0.6]].forEach(q => cy(g, 0.25, 0.22, q[0], 0.25, q[1], M.dark, 'x'));
+    const ld = new THREE.Group(); ld.name = 'load'; ld.visible = false; g.add(ld);
+    bx(ld, 1.0, 0.15, 1.2, 0, 0.22, 1.75, M.pallet); bx(ld, 0.95, 1.15, 1.15, 0, 0.37, 1.75, M.film);
+  }
+  function agvBody(g) {
+    bx(g, 0.9, 0.35, 1.4, 0, 0.05, 0, M.agv);
+    bx(g, 0.7, 0.05, 1.2, 0, 0.4, 0, M.dark);
+    bx(g, 0.12, 0.12, 0.12, 0, 0.4, 0.66, M.robot);
+    const t = new THREE.Group(); t.name = 'totes'; t.visible = false; g.add(t);
+    bx(t, 0.6, 0.4, 0.4, 0, 0.45, -0.3, M.tote); bx(t, 0.6, 0.4, 0.4, 0, 0.45, 0.25, M.tote);
+    bx(t, 0.6, 0.4, 0.4, 0, 0.85, -0.3, M.tote); bx(t, 0.6, 0.4, 0.4, 0, 0.85, 0.25, M.tote);
+  }
+  function truck(g, tanker) {
+    if (tanker) { cy(g, 1.25, 10, 0, 2.4, 0, M.steel, 'z'); bx(g, 2.2, 0.4, 11, 0, 0.8, 0, M.dark); }
+    else bx(g, 2.5, 3.0, 13.6, 0, 1.1, 0, M.white);
+    bx(g, 2.4, 2.8, 2.2, 0, 0.8, tanker ? 6.8 : 8.0, M.blue);
+    [-4, -2.8, 3, 7].forEach(zz => { cy(g, 0.5, 0.3, -1.1, 0.5, zz, M.dark, 'x'); cy(g, 0.5, 0.3, 1.1, 0.5, zz, M.dark, 'x'); });
+  }
+  function press(g, L, two) {
+    const xm = -L * 0.02;
+    bx(g, L, 0.85, 1.9, 0, 0, 0, M.frame);
+    bx(g, L * 0.34, 1.45, 1.75, -L * 0.31, 0.85, 0, M.body);
+    bx(g, 0.25, 1.65, 1.95, -L * 0.1, 0.85, 0, M.body);
+    bx(g, 0.25, 1.65, 1.95, L * 0.06, 0.85, 0, M.body);
+    [-0.62, 0.62].forEach(dz => [1.25, 2.3].forEach(yy => cy(g, 0.06, L * 0.18, xm, yy, dz, M.barrel, 'x')));
+    bx(g, L * 0.09, 1.0, 1.05, xm, 1.15, 0, M.mould);
+    bx(g, L * 0.5, 1.95, 2.2, -L * 0.17, 0.85, 0, M.guard);
+    cy(g, 0.2, L * 0.34, L * 0.25, 1.45, 0, M.barrel, 'x');
+    bx(g, L * 0.2, 0.8, 0.95, L * 0.39, 0.85, 0, M.blue);
+    cone(g, 0.34, 0.45, L * 0.18, 1.72, 0, M.steel, true);
+    bx(g, 0.72, 0.85, 0.72, L * 0.18, 2.17, 0, M.blue);
+    cy(g, 0.22, 0.32, L * 0.18, 3.02, 0, M.steel);
+    bx(g, 0.8, 1.9, 0.5, L * 0.2, 0, -1.3, M.cab);
+    bx(g, 0.6, 1.0, 0.5, -L * 0.35, 0, -1.3, M.blue);
+    if (two) {
+      cy(g, 0.15, 1.3, L * 0.06 + 0.42, 2.5, 0, M.barrel);
+      bx(g, 0.55, 0.55, 0.55, L * 0.06 + 0.42, 3.8, 0, M.teal);
+      cone(g, 0.22, 0.35, L * 0.06 + 0.42, 4.35, 0, M.teal, true);
+      bx(g, 0.18, 2.6, 0.18, xm, 0.85, -1.05, M.robot);
+      bx(g, 0.22, 0.25, 2.4, xm, 3.4, 0.1, M.robot);
+      bx(g, 0.12, 1.1, 0.12, xm, 2.3, 0.9, M.robot);
+      slab(g, [xm, 0.8, 1.3], [xm, 3.2, 2.7], 0.55, 0.12, M.conv);
+    } else {
+      bx(g, 0.2, 3.6, 0.2, xm, 0, -1.15, M.robot);
+      bx(g, 0.2, 3.6, 0.2, xm, 0, 2.6, M.robot);
+      bx(g, 0.24, 0.28, 4.0, xm, 3.6, 0.72, M.robot);
+      bx(g, 0.13, 1.4, 0.13, xm, 2.2, 1.8, M.robot);
+      bx(g, 0.7, 1.1, 0.6, xm - 0.95, 0, 2.3, M.white);
+      bx(g, 0.5, 0.25, 0.4, xm - 0.95, 1.1, 2.3, M.film);
+      bx(g, 0.6, 0.8, 2.8, xm, 0, 2.9, M.conv);
+      bx(g, 1.3, 0.6, 1.0, xm, 0, 4.8, M.conv);
+      bx(g, 0.55, 0.38, 0.4, xm - 0.3, 0.6, 4.8, M.tote); bx(g, 0.55, 0.38, 0.4, xm + 0.32, 0.6, 4.8, M.tote);
+    }
+  }
+
+  // ---------- outside: silos, tanker, utilities, waste ----------
+  [2.5, 7.5, 12.5, 17.5].forEach((zz, i) => machine('Resin silo ' + (i + 1), 'Outside, west wall',
+    '60 m³ bulk silo for the main PP grade. Filled by tanker; vacuum conveying draws resin into the blending room.', -7, zz, 0, g => {
+      cy(g, 2, 9, 0, 3.2, 0, M.white); cone(g, 2, 2.2, 0, 1.0, 0, M.white, true); cy(g, 2.05, 0.3, 0, 12.2, 0, M.steel);
+      [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].forEach(q => bx(g, 0.2, 3.2, 0.2, q[0], 0, q[1], M.frame));
+      pipe(g, [1.6, 2.0, 0], [7, 5.5, -2.5], 0.08, M.steel);
+    }, 'Silos and tanks'));
+  machine('Resin tanker (delivering)', 'Outside, west wall', 'Bulk tanker blowing PP pellets into the silos through the fill point.', -15.5, 11, 0, g => truck(g, true), 'Vehicles');
+
+  for (let i = 0; i < 3; i++) machine('Process chiller ' + (i + 1) + (i === 2 ? ' (standby)' : ''), 'Utilities yard',
+    'Chiller for mould and hydraulic cooling water. Two run, one stands by; pipes enter the moulding hall through the north wall.', 28 + i * 4.5, -7, 0, g => {
+      bx(g, 3, 2.4, 7, 0, 0, 0, M.chill);
+      [-2.2, 0, 2.2].forEach(zz => cy(g, 0.8, 0.25, 0, 2.4, zz, M.dark));
+    }, 'Utilities');
+  [43.5, 49.5].forEach((x, i) => machine('Cooling tower ' + (i + 1), 'Utilities yard',
+    'Evaporative cooling tower for the condenser water loop, with water treatment dosing.', x, -7, 0, g => {
+      cy(g, 2.2, 4, 0, 0, 0, M.white); cy(g, 1.2, 1.2, 0, 4, 0, M.dark); cy(g, 0.9, 0.12, 0, 5.2, 0, M.steel);
+    }, 'Utilities'));
+  machine('Water treatment skid', 'Utilities yard', 'Filtration and dosing for the cooling water.', 52, -3.5, 0, g => {
+    bx(g, 2.2, 1.6, 1.4, 0, 0, 0, M.blue); cy(g, 0.35, 1.8, -0.6, 0, 0.9, M.white); cy(g, 0.35, 1.8, 0.4, 0, 0.9, M.white);
+  }, 'Utilities');
+  bx(world, 15, 5, 11, 62, 0, -7, M.glass);
+  [57.5, 60.5].forEach((x, i) => machine('Oil-free screw compressor ' + (i + 1), 'Compressed air room',
+    'Variable-speed oil-free screw compressor. Oil-free air is used because it can touch food-contact parts.', x, -9, 0, g => {
+      bx(g, 2.2, 1.9, 1.3, 0, 0, 0, M.blue); bx(g, 0.4, 0.4, 0.4, 0.7, 1.9, 0, M.steel);
+    }, 'Utilities'));
+  machine('Air dryer and filters', 'Compressed air room', 'Refrigerant dryer with particle and activated-carbon filters for food-grade air.', 64, -9, 0, g => {
+    bx(g, 1.2, 1.6, 1.0, 0, 0, 0, M.white); cy(g, 0.12, 1.2, 0.8, 0.3, 0, M.steel); cy(g, 0.12, 1.2, 1.1, 0.3, 0, M.steel);
+  }, 'Utilities');
+  machine('Air receiver', 'Compressed air room', 'Compressed-air receiver tank that evens out demand.', 66.5, -4, 0, g => {
+    cy(g, 0.8, 3.2, 0, 0.4, 0, M.white); cone(g, 0.8, 0.4, 0, 3.6, 0, M.white);
+    [[-0.5, 0], [0.5, 0], [0, 0.5]].forEach(q => bx(g, 0.08, 0.5, 0.08, q[0], 0, q[1], M.frame));
+  }, 'Utilities');
+  machine('Transformer', 'Electrics', 'Site transformer feeding the LV switchroom.', 73.5, -7, 0, g => {
+    bx(g, 2.4, 2.4, 2.0, 0, 0, 0, M.cab); for (let k = -0.9; k <= 0.95; k += 0.3) bx(g, 0.05, 1.8, 2.4, k, 0.3, 0, M.frame);
+    cy(g, 0.12, 0.6, -0.6, 2.4, 0, M.white); cy(g, 0.12, 0.6, 0.6, 2.4, 0, M.white);
+  }, 'Utilities');
+  machine('LV switchroom', 'Electrics', 'Main low-voltage switchboard and power factor correction.', 79.5, -7, 0, g => bx(g, 6, 3.5, 10, 0, 0, 0, M.slab), 'Utilities');
+  // chilled water and air into the hall
+  pipe(world, [33, 1.2, -3.4], [33, 6.6, 0.4], 0.12, M.blue); pipe(world, [33.6, 1.2, -3.4], [33.6, 6.9, 0.4], 0.12, M.chill);
+  pipe(world, [24.5, 6.6, 0.4], [83, 6.6, 0.4], 0.12, M.blue); pipe(world, [24.5, 6.9, 0.4], [83, 6.9, 0.4], 0.12, M.chill);
+  pipe(world, [62, 1.5, -1.5], [62, 7.2, 0.6], 0.07, M.green); pipe(world, [24.5, 7.2, 0.6], [124, 7.2, 0.6], 0.07, M.green);
+
+  machine('Baler', 'Waste compound', 'Baler for film and cardboard.', -9, 58.5, 0, g => {
+    bx(g, 2, 2.4, 1.6, 0, 0, 0, M.blue); bx(g, 1.2, 0.8, 1.0, 0, 2.4, 0, M.steel);
+  }, 'Waste');
+  [[-4.6, 59, 'Mixed plastic skip'], [-4.6, 63, 'General waste skip'], [-4.6, 67, 'Metal skip'], [-9, 66, 'Cardboard bales']].forEach(q => machine(q[2], 'Waste compound',
+    'Separate container in the fenced waste compound, collected from the goods-in side of the yard.', q[0], q[1], 0, g => {
+      if (q[2] === 'Cardboard bales') { bx(g, 1.1, 0.9, 1.1, -0.6, 0, 0, M.carton); bx(g, 1.1, 0.9, 1.1, 0.6, 0, 0, M.carton); bx(g, 1.1, 0.9, 1.1, 0, 0.9, 0, M.carton); }
+      else bx(g, 1.8, 1.4, 3.2, 0, 0, 0, q[2] === 'Metal skip' ? M.red : M.green);
+    }, 'Waste'));
+
+  // ---------- conveying & blending ----------
+  machine('Central desiccant dryer (TPE)', 'Conveying & blending', 'Small desiccant dryer for the TPE seal material; dew point controlled and logged in one place. PP and LDPE are not dried.', 5, 4, 0, g => {
+    bx(g, 1.4, 1.8, 1.2, 0, 0, 0, M.blue); cy(g, 0.5, 1.3, 0, 1.8, 0, M.steel); cone(g, 0.5, 0.4, 0, 3.1, 0, M.steel);
+  }, 'Material handling');
+  [10, 12.6].forEach((x, i) => machine('Vacuum pump ' + (i + 1), 'Conveying & blending', 'Central vacuum pump for the closed conveying lines to every press.', x, 2.2, 0, g => {
+    bx(g, 1.1, 1.2, 0.9, 0, 0, 0, M.blue); cy(g, 0.3, 1.0, 0, 1.2, 0, M.white);
+  }, 'Material handling'));
+  machine('Material distribution manifold', 'Conveying & blending', 'Coupling station that routes each resin grade and colour line to a press. Lines run overhead to the presses.', 18, 0.8, 0, g => {
+    bx(g, 4.5, 2.6, 0.35, 0, 0.3, 0, M.steel); for (let k = -1.8; k <= 1.85; k += 0.45) cy(g, 0.06, 3.0, k, 2.9, 0, M.barrel);
+  }, 'Material handling');
+  [4, 7, 10].forEach((x, i) => machine('Day bin ' + (i + 1), 'Conveying & blending', 'Day bin for one PP or LDPE grade, filled from the silos or octabins.', x, 8.6, 0, g => {
+    cy(g, 0.85, 2.8, 0, 1.4, 0, M.white); cone(g, 0.85, 0.9, 0, 0.5, 0, M.white, true);
+    [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].forEach(q => bx(g, 0.08, 1.4, 0.08, q[0], 0, q[1], M.frame));
+  }, 'Material handling'));
+  machine('Octabin tipping station', 'Conveying & blending', 'Forklift hand-over point: octabins are tipped here from the incoming-store side, so forklifts never enter the process area.', 15, 10.4, 0, g => {
+    bx(g, 2, 0.3, 2, 0, 0, 0, M.frame); bx(g, 0.15, 2.6, 0.15, -0.9, 0, -0.9, M.robot); bx(g, 0.15, 2.6, 0.15, 0.9, 0, -0.9, M.robot);
+    const o = bx(g, 1.2, 1.1, 1.2, 0, 1.2, 0, M.octa); o.rotation.x = -0.5;
+  }, 'Material handling');
+  // conveying headers: bases along the north wall, lids around the west and south of the hall
+  const headM = M.steel;
+  path(world, [[18, 5.8, 0.9], [83, 5.8, 0.9]], (p, a, b) => pipe(p, a, b, 0.08, headM));
+  path(world, [[18, 5.6, 0.9], [24.7, 5.6, 0.9], [24.7, 5.6, 24.9], [83, 5.6, 24.9]], (p, a, b) => pipe(p, a, b, 0.08, headM));
+
+  // ---------- moulding hall ----------
+  const pressG = [], lineG = [], reachG = [], cbG = [], dispTrucks = [];
+  let inTruck = null;
+  const baseT = [250, 300, 350, 400, 450, 450];
+  for (let i = 0; i < 6; i++) {
+    const xc = 25.5 + i * 9.5 + 3.75;
+    pressG.push(machine('Base press B' + (i + 1), 'Injection moulding hall',
+      'Hybrid injection press, ' + baseT[i] + ' t. 4-cavity hot-runner tub mould with in-mould labelling robot and label magazine, gravimetric blender on the hopper, mould temperature controller, outfeed conveyor to the AGV tote station.',
+      xc, 2.75, 0, g => press(g, 7.5, false), 'Injection presses'));
+    pipe(world, [xc + 1.35, 5.8, 0.9], [xc + 1.35, 3.3, 2.75], 0.06, headM);
+  }
+  const lidT = [200, 250, 250, 300];
+  for (let i = 0; i < 4; i++) {
+    const xc = 52 + i * 8.5 + 3;
+    pressG.push(machine('Lid press L' + (i + 1), 'Injection moulding hall',
+      'Two-shot injection press, ' + lidT[i] + ' t. Moulds the PP or LDPE lid and the TPE seal in one cycle (second unit in teal), take-out robot, inclined outfeed to the overhead lid conveyor.',
+      xc, 22.25, Math.PI, g => press(g, 6, true), 'Injection presses'));
+    pipe(world, [xc - 1.08, 5.6, 24.9], [xc - 1.08, 3.3, 22.25], 0.06, headM);
+    pipe(world, [xc - 0.36, 5.6, 24.9], [xc - 0.36, 4.7, 22.25], 0.05, M.teal);
+  }
+  let craneGirder = null;
+  machine('10 t bridge crane', 'Injection moulding hall', 'Bridge crane over the central aisle for mould changes, with a mould cart running to the mould store.', 0, 0, 0, g => {
+    bx(g, 60, 0.4, 0.4, 54, 7.6, 0.6, M.robot); bx(g, 60, 0.4, 0.4, 54, 7.6, 25.4, M.robot);
+    craneGirder = new THREE.Group(); g.add(craneGirder);
+    bx(craneGirder, 0.8, 0.9, 25.2, 0, 7.9, 13, M.robot);
+    bx(craneGirder, 1.3, 0.9, 1.5, 0, 7.0, 13, M.dark);
+    cy(craneGirder, 0.03, 2.4, 0, 4.6, 13, M.dark);
+    bx(craneGirder, 0.4, 0.3, 0.4, 0, 4.4, 13, M.robot);
+    craneGirder.position.x = 46;
+  }, 'Material handling');
+  machine('Lid conveyor (enclosed)', 'Moulding hall to assembly', 'Enclosed overhead belt, 3.2 m up, carrying lids from the four lid presses through the wall to each assembly line.', 0, 0, 0, g => {
+    const pts = [[55, 3.2, 19.65], [83, 3.2, 19.65], [83, 3.2, 1.6], [121, 3.2, 1.6]];
+    path(g, pts, (p, a, b) => { slab(p, a, b, 0.6, 0.2, M.conv); slab(p, [a[0], a[1] + 0.35, a[2]], [b[0], b[1] + 0.35, b[2]], 0.66, 0.5, M.guard); });
+    [[60, 19.65], [66, 19.65], [72, 19.65], [78, 19.65], [83, 14], [83, 8], [88, 1.6], [96, 1.6], [104, 1.6], [112, 1.6], [120, 1.6]].forEach(q => bx(g, 0.12, 3.2, 0.12, q[0], 0, q[1], M.frame));
+    [90, 99, 108, 117].forEach(x => slab(g, [x, 3.2, 1.6], [x, 1.0, 2.7], 0.5, 0.12, M.conv));
+  }, 'Material handling');
+
+  // ---------- assembly & packing ----------
+  machine('AGV base drop station', 'Assembly & packing', 'AGVs stop at the east end of the loop and unload lidded tote stacks of bases here; a tipper feeds the cross conveyor to the four lines.', 86.7, 10.2, 0, g => {
+    bx(g, 1.6, 1.0, 1.6, 0, 0, 0, M.conv); bx(g, 0.15, 2.4, 0.15, -0.7, 0, -0.7, M.robot); bx(g, 0.15, 2.4, 0.15, 0.7, 0, -0.7, M.robot);
+    bx(g, 1.6, 0.2, 0.2, 0, 2.3, -0.7, M.robot);
+  }, 'Assembly stations');
+  pipe(world, [86.7, 0.8, 9.3], [86.7, 0.8, 3.4], 0.3, M.conv);
+  bx(world, 32, 0.25, 0.6, 102, 0.6, 3.4, M.conv);
+  for (let i = 0; i < 4; i++) {
+    const x = 90 + i * 9, L = 'Line ' + (i + 1) + ' · ';
+    bx(world, 0.6, 0.25, 10.4, x, 0.6, 7.8, M.conv);
+    machine(L + 'Lid pressing station', 'Assembly & packing', 'Presses each lid onto its base and checks it has snapped home.', x, 5.0, 0, g => {
+      bx(g, 1.6, 1.9, 1.3, 0, 0, 0, M.white); bx(g, 1.7, 0.9, 1.4, 0, 1.0, 0, M.guard); cy(g, 0.12, 0.6, 0, 1.9, 0, M.steel);
+    }, 'Assembly stations');
+    machine(L + 'Vision check', 'Assembly & packing', 'Camera tunnel checking label position and print, seal presence and lid fit; rejects go to a bin.', x, 6.6, 0, g => {
+      bx(g, 0.15, 1.8, 0.8, -0.7, 0, 0, M.frame); bx(g, 0.15, 1.8, 0.8, 0.7, 0, 0, M.frame); bx(g, 1.6, 0.5, 0.9, 0, 1.8, 0, M.dark);
+      bx(g, 0.5, 0.5, 0.5, 1.2, 0, 0, M.red);
+    }, 'Assembly stations');
+    machine(L + 'Stacker', 'Assembly & packing', 'Stacks finished tub-and-lid sets for cartoning.', x, 8.0, 0, g => {
+      bx(g, 1.4, 1.6, 1.0, 0, 0, 0, M.white); bx(g, 0.4, 0.8, 0.4, 0, 1.6, 0, M.robot);
+    }, 'Assembly stations');
+    machine(L + 'Cartoner', 'Assembly & packing', 'Erects cartons and loads the stacks.', x, 9.8, 0, g => {
+      bx(g, 2.4, 2.1, 2.0, 0, 0, 0, M.white); bx(g, 2.5, 0.8, 2.1, 0, 1.1, 0, M.guard); bx(g, 0.9, 1.4, 0.8, 1.7, 0, 0, M.carton);
+    }, 'Assembly stations');
+    machine(L + 'Case sealer', 'Assembly & packing', 'Tapes and labels each carton.', x, 11.5, 0, g => {
+      bx(g, 1.2, 1.5, 1.0, 0, 0, 0, M.blue); bx(g, 0.6, 0.4, 0.6, 0, 0.8, 0, M.carton);
+    }, 'Assembly stations');
+    const pal = machine(L + 'Palletiser', 'Assembly & packing', 'Robot palletiser building the carton pallet; the pallet then goes to the stretch wrapper.', x, 13.9, 0, g => {
+      [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(q => bx(g, 0.12, 3, 0.12, q[0], 0, q[1], M.robot));
+      bx(g, 2.7, 0.15, 2.7, 0, 3, 0, M.robot); bx(g, 0.5, 1.2, 0.5, 0, 1.8, 0, M.dark);
+      bx(g, 1.2, 0.15, 0.8, 0, 0, 0, M.pallet); bx(g, 1.2, 0.9, 0.8, 0, 0.15, 0, M.carton);
+    }, 'Assembly stations');
+    const wrap = machine(L + 'Stretch wrapper', 'Assembly & packing', 'Turntable stretch wrapper. Wrapped pallets wait at the pick-up point for the forklift to the release hold.', x + 3.3, 13.9, 0, g => {
+      const tt = new THREE.Group(); g.add(tt); tt.userData.spin = true;
+      cy(tt, 1.0, 0.1, 0, 0, 0, M.frame); bx(tt, 1.2, 0.15, 0.8, 0, 0.1, 0, M.pallet); bx(tt, 1.2, 1.4, 0.8, 0, 0.25, 0, M.film);
+      bx(g, 0.2, 2.4, 0.2, 1.2, 0, 0, M.dark); bx(g, 0.3, 0.4, 0.4, 1.0, 1.2, 0, M.robot);
+    }, 'Assembly stations');
+    lineG.push({ pal, wrap });
+  }
+
+  // ---------- QC lab and release hold ----------
+  machine('Coordinate measuring machine', 'QC lab', 'Measures base and lid dimensions against drawing; samples come from each line every hour.', 88, 20.4, 0, g => {
+    bx(g, 2, 0.9, 1.4, 0, 0, 0, M.dark); bx(g, 0.15, 1.1, 0.15, -0.8, 0.9, 0, M.steel); bx(g, 0.15, 1.1, 0.15, 0.8, 0.9, 0, M.steel); bx(g, 1.8, 0.2, 0.25, 0, 2.0, 0, M.steel);
+  }, 'QC equipment');
+  machine('Leak and seal tester', 'QC lab', 'Pressure-decay or water-immersion test of the closed container and its two-shot seal.', 92.5, 19.6, 0, g => {
+    bx(g, 1.2, 0.9, 0.8, 0, 0, 0, M.white); bx(g, 0.9, 0.5, 0.6, 0, 0.9, 0, M.guard);
+  }, 'QC equipment');
+  machine('Lid pull-off and drop rig', 'QC lab', 'Measures lid opening force and checks containers survive a drop.', 96.5, 21.4, 0, g => {
+    bx(g, 1.0, 0.1, 1.0, 0, 0, 0, M.frame); bx(g, 0.1, 2.4, 0.1, -0.4, 0, -0.4, M.steel); bx(g, 0.1, 2.4, 0.1, 0.4, 0, -0.4, M.steel); bx(g, 0.9, 0.2, 0.2, 0, 2.2, -0.4, M.steel);
+  }, 'QC equipment');
+  machine('Label adhesion tester', 'QC lab', 'Peel and rub tests on in-mould labels.', 99.8, 19.6, 0, g => bx(g, 0.8, 1.0, 0.6, 0, 0, 0, M.blue), 'QC equipment');
+  machine('Lab benches and scales', 'QC lab', 'Benches with callipers, go/no-go fixtures, weighing scales and the migration-test sample store.', 93, 23.5, 0, g => {
+    bx(g, 14, 0.9, 0.7, 0, 0, 0, M.white); bx(g, 0.4, 0.15, 0.4, -4, 0.9, 0, M.dark); bx(g, 0.4, 0.15, 0.4, 3, 0.9, 0, M.dark);
+  }, 'QC equipment');
+  // Release hold: pallet places in columns that leave the forklift aisles at x 106.5, 111.3 and 120.3 clear.
+  // The pallets shown are the ones actually on hold in the simulation.
+  const HOLD_X = [103.6, 104.9, 108.2, 109.5, 113.2, 114.5, 115.8, 117.1, 118.4, 122.0, 123.3, 124.6], HOLD_Z = [18.2, 20.4, 22.6];
+  const HOLD_SLOTS = []; HOLD_Z.forEach(z => HOLD_X.forEach(x => HOLD_SLOTS.push([x, z])));
+  let holdPal = null, holdLoad = null;
+  machine('Release hold cage', 'Release hold', 'Caged area where pallets wait under a hold label until QC releases the batch, 4 h after sampling. 36 pallet places.', 0, 0, 0, g => {
+    holdPal = new THREE.InstancedMesh(GB, M.pallet, HOLD_SLOTS.length); holdLoad = new THREE.InstancedMesh(GB, mt(0xf3d36b), HOLD_SLOTS.length);
+    [holdPal, holdLoad].forEach(m => { m.count = 0; m.castShadow = true; g.add(m); });
+    bx(g, 23.6, 2.2, 0.05, 114, 0, 24.1, M.mesh);
+    HOLD_SLOTS.forEach(s => bx(g, 1.25, 0.012, 0.9, s[0], 0.03, s[1], mt(0xd9b84a)));
+  }, 'Storage');
+  // Shared accumulation conveyor: lines 1 and 2 discharge wrapped pallets here; Reach truck 1 picks at its east end,
+  // inside the release hold, so it never drives through the QC lab.
+  machine('Pallet accumulation conveyor', 'Assembly & packing', 'Powered roller conveyor carrying wrapped pallets from lines 1 and 2 to a forklift pick-up point in the release hold. Holds 4 pallets.', 0, 0, 0, g => {
+    bx(g, 14.2, 0.42, 1.3, 99.6, 0, 15.85, M.conv);
+    for (let x = 93; x <= 106.4; x += 0.45) cy(g, 0.05, 1.25, x, 0.42, 15.85, M.steel, 'z');
+  }, 'Material handling');
+  const PICKS = [[106.0, 15.85], [106.0, 15.85], [111.3, 15.8], [120.3, 15.8]];
+  [[111.3, 15.8], [120.3, 15.8]].forEach(p => bx(world, 1.6, 0.012, 1.4, p[0], 0.03, p[1], mt(0xd9b84a)));
+  const waitG = [];
+  for (let k = 0; k < 8; k++) { const g = new THREE.Group(); g.visible = false; bx(g, 1.2, 0.15, 0.8, 0, 0, 0, M.pallet); bx(g, 1.15, 1.35, 0.78, 0, 0.15, 0, M.film); world.add(g); waitG.push(g); }
+
+  // ---------- finished goods warehouse ----------
+  const rackRows = [90, 96.5, 103, 109.5, 116], rackFill = [];
+  rackRows.forEach((rx, ri) => machine('Racking row R' + (ri + 1), 'Finished goods warehouse',
+    'Double-sided selective racking, 5 levels, 10 bays of 3 pallets per level on each side: 300 pallet places. 5 rows give about 1,500.', rx, 42, 0, g => {
+      const uprights = new THREE.InstancedMesh(GB, M.upright, 44), beams = new THREE.InstancedMesh(GB, M.beam, 160);
+      const loads = new THREE.InstancedMesh(GB, M.carton, 300), pals = new THREE.InstancedMesh(GB, M.pallet, 300);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+      const put = (mesh, i, x, y, z, w, h, d) => { p.set(x, y + h / 2, z); s.set(w, h, d); m4.compose(p, q, s); mesh.setMatrixAt(i, m4); };
+      let u = 0, b = 0, l = 0;
+      for (let k = 0; k <= 10; k++) [-1.2, -0.1, 0.1, 1.2].forEach(xx => put(uprights, u++, xx, 0, -13.5 + k * 2.7, 0.08, 8.2, 0.08));
+      const levels = [0.15, 1.75, 3.35, 4.95, 6.55], places = [];
+      for (let bay = 0; bay < 10; bay++) {
+        const z0 = -13.5 + bay * 2.7;
+        levels.forEach((ly, li) => {
+          if (li > 0) [-1.2, -0.1, 0.1, 1.2].forEach(xx => put(beams, b++, xx, ly - 0.14, z0 + 1.35, 0.08, 0.12, 2.65));
+          [-0.65, 0.65].forEach(side => { for (let j = 0; j < 3; j++) places.push([side, ly, z0 + 0.12 + j * 0.85 + 0.4]); });
+        });
+      }
+      // shuffle once, so showing the first N places spreads the stock through the row
+      for (let i = places.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = places[i]; places[i] = places[j]; places[j] = t; }
+      places.forEach(pl => { put(pals, l, pl[0], pl[1] - 0.15, pl[2], 1.05, 0.15, 0.8); put(loads, l, pl[0], pl[1], pl[2], 1.0, 1.3, 0.78); l++; });
+      [uprights, beams, loads, pals].forEach(mm => { mm.castShadow = true; mm.receiveShadow = true; mm.instanceMatrix.needsUpdate = true; g.add(mm); });
+      rackFill.push([loads, pals]);
+    }, 'Storage'));
+  machine('Dispatch staging lanes', 'Finished goods warehouse', 'Floor lanes in front of the docks where released pallets are staged by order and route.', 105, 65, 0, g => {
+    for (let c = 0; c < 14; c++) for (let r = 0; r < 4; r++) if (rnd() > 0.35) {
+      const x = -17 + c * 2.6, z = -3 + r * 1.9;
+      if ([88.75, 94.75, 110.75, 116.75].some(dx => Math.abs(105 + x - dx) < 1.7)) continue; // keep the dock approach lanes clear
+      bx(g, 1.2, 0.15, 0.8, x, 0, z, M.pallet); bx(g, 1.2, 1.4, 0.8, x, 0.15, z, M.film);
+    }
+  }, 'Storage');
+  [[93.25, 33, 0], [106.25, 49, Math.PI], [121, 63, Math.PI / 2]].forEach((q, i) => reachG.push(machine('Reach truck ' + (i + 1), 'Finished goods warehouse',
+    ['Collects wrapped pallets from the line pick-ups and takes them to the release hold.', 'Puts released pallets away in the racking.', 'Picks pallets from the racking and loads the dispatch trucks.'][i] + ' Works only in storage zones.',
+    q[0], q[1], q[2], g => forklift(g, true), 'Vehicles')));
+  [88.75, 94.75, 110.75, 116.75].forEach((x, i) => machine('Dispatch dock leveller ' + (i + 1), 'Finished goods warehouse', 'Dock leveller with shelter, traffic light and wheel-chock interlock.', x, 71, 0, g => {
+    bx(g, 2.2, 0.12, 2.5, 0, 0, 0, M.steel); bx(g, 0.2, 0.8, 0.2, -1.4, 0, 0.9, M.robot);
+  }, 'Material handling'));
+  [[88.75, 'Dispatch truck at dock 1'], [110.75, 'Dispatch truck at dock 3']].forEach(q => dispTrucks.push(machine(q[1], 'Truck yard', 'Curtain-side trailer loading released pallets. Arrives every 4 h and leaves once loaded.', q[0], 80.3, 0, g => truck(g, false), 'Vehicles')));
+
+  // ---------- incoming store ----------
+  machine('Resin octabin storage', 'Incoming store', 'Floor-stacked octabins of resin and TPE, about two weeks of stock, two high.', 8.5, 27, 0, g => {
+    const inst = new THREE.InstancedMesh(GB, M.octa, 320), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1.15, 1.05, 1.15), p = new THREE.Vector3();
+    let n = 0;
+    for (let c = 0; c < 9; c++) for (let r = 0; r < 16; r++) { if ((c % 3) === 2 && r % 8 === 7) continue;
+      for (let h = 0; h < 2; h++) if (rnd() < 0.86 && n < 320) { p.set(-6 + c * 1.5 + (c > 2 ? 0.8 : 0) + (c > 5 ? 0.8 : 0), 0.55 + h * 1.12, -11.5 + r * 1.5); m4.compose(p, q, s); inst.setMatrixAt(n++, m4); } }
+    inst.count = n; inst.castShadow = true; inst.receiveShadow = true; g.add(inst);
+  }, 'Storage');
+  machine('Masterbatch cage', 'Incoming store', 'Locked cage for colour masterbatch, so only approved colours reach the presses.', 19.5, 19, 0, g => {
+    bx(g, 6, 2.4, 0.05, 0, 0, -4, M.mesh); bx(g, 6, 2.4, 0.05, 0, 0, 4, M.mesh); bx(g, 0.05, 2.4, 8, -3, 0, 0, M.mesh); bx(g, 0.05, 2.4, 8, 3, 0, 0, M.mesh);
+    const cols = [0xd04a3a, 0x2f7bd1, 0x2fa36b, 0xf0b400, 0x8a4fc2, 0xf3f5f7];
+    for (let k = 0; k < 6; k++) { bx(g, 1.1, 0.15, 1.1, -1.5 + (k % 2) * 3, 0, -2.6 + Math.floor(k / 2) * 2.6, M.pallet); bx(g, 1.0, 0.8, 1.0, -1.5 + (k % 2) * 3, 0.15, -2.6 + Math.floor(k / 2) * 2.6, mt(cols[k])); }
+  }, 'Storage');
+  [3.5, 9, 14.5].forEach((x, i) => machine('Packaging racking ' + (i + 1), 'Incoming store', 'Three-level racking for cartons, stretch film and empty pallets.', x, 55, 0, g => {
+    for (let k = 0; k <= 8; k++) { bx(g, 0.08, 4.8, 0.08, -1.1, 0, -11 + k * 2.75, M.upright); bx(g, 0.08, 4.8, 0.08, 1.1, 0, -11 + k * 2.75, M.upright); }
+    [1.6, 3.2].forEach(y => { bx(g, 0.08, 0.12, 22, -1.1, y, 0, M.beam); bx(g, 0.08, 0.12, 22, 1.1, y, 0, M.beam); });
+    for (let k = 0; k < 8; k++) [0.15, 1.75, 3.35].forEach(y => { if (rnd() < 0.8) bx(g, 2.0, 1.2, 2.3, 0, y, -9.6 + k * 2.75, i === 1 && y > 1 ? M.film : M.carton); });
+  }, 'Storage'));
+  machine('IML label store', 'Incoming store', 'Clean, climate-controlled room for in-mould label stacks, which must stay flat and dry.', 20, 48, 0, g => {
+    bx(g, 6, 3, 8, 0, 0, 0, M.glass);
+    for (let k = 0; k < 3; k++) { bx(g, 0.6, 2.2, 6.5, -2.2 + k * 2.2, 0, 0, M.white); }
+  }, 'Storage');
+  machine('Goods-in inspection bench', 'Incoming store', 'Checks supplier certificates and food-contact declarations; material is held until released.', 19.5, 66.5, 0, g => {
+    bx(g, 3, 0.9, 1, 0, 0, 0, M.white); bx(g, 0.6, 0.5, 0.4, 0.8, 0.9, 0, M.dark);
+  }, 'QC equipment');
+  [[11.5, 42, Math.PI / 2], [6, 67.5, 0]].forEach((q, i) => cbG.push(machine('Counterbalance forklift ' + (i + 1), 'Incoming store',
+    ['Takes octabins from the store to the tipping station at the blending room wall.', 'Unloads delivery trucks into the octabin store and packaging racking.'][i] + ' Stays in storage zones.',
+    q[0], q[1], q[2], g => forklift(g, false), 'Vehicles')));
+  [4.75, 9.75].forEach((x, i) => machine('Goods-in dock leveller ' + (i + 1), 'Incoming store', 'Dock leveller for unloading resin, masterbatch and packaging.', x, 71, 0, g => bx(g, 2.2, 0.12, 2.5, 0, 0, 0, M.steel), 'Material handling'));
+  inTruck = machine('Delivery truck at goods-in', 'Truck yard', 'Curtain-side trailer delivering bagged resin and packaging.', 9.75, 80.3, 0, g => truck(g, false), 'Vehicles');
+
+  // ---------- support core ----------
+  [[27.5, 30], [27.5, 35.5]].forEach((q, i) => machine('Granulator ' + (i + 1), 'Regrind', 'Low-speed granulator with sound enclosure for clean single-colour rejects. Two-shot lids are not reground.', q[0], q[1], 0, g => {
+    bx(g, 1.5, 1.3, 1.2, 0, 0, 0, M.blue); cone(g, 0.7, 0.8, 0, 1.3, 0, M.steel); bx(g, 1.7, 2.3, 1.4, 0, 0, 0, M.guard);
+  }, 'Regrind'));
+  machine('Regrind bins', 'Regrind', 'Labelled bins by material and colour; regrind goes back to the press blenders at no more than about 10 %.', 32.5, 32, 0, g => {
+    [-2.5, 0, 2.5].forEach(zz => bx(g, 1.1, 1.0, 1.1, 0, 0, zz, M.tote));
+  }, 'Regrind');
+  machine('Metal separator', 'Regrind', 'Removes metal from regrind before it returns to the presses.', 35.3, 37, 0, g => { bx(g, 0.9, 1.6, 0.9, 0, 0, 0, M.white); cone(g, 0.45, 0.5, 0, 1.6, 0, M.steel); }, 'Regrind');
+  [28.5, 36.5].forEach((zz, i) => machine('Mould racking ' + (i + 1), 'Mould store', 'Heavy racking holding moulds clean, dry and ready for changeover.', 45, zz, 0, g => {
+    for (let k = 0; k <= 5; k++) { bx(g, 0.1, 3.6, 0.1, -5.5 + k * 2.2, 0, -0.7, M.upright); bx(g, 0.1, 3.6, 0.1, -5.5 + k * 2.2, 0, 0.7, M.upright); }
+    [0.1, 1.3, 2.5].forEach(y => { bx(g, 11, 0.1, 1.5, 0, y, 0, M.beam); for (let k = 0; k < 5; k++) if (rnd() < 0.75) bx(g, 1.3, 0.8, 1.0, -4.4 + k * 2.2, y + 0.1, 0, M.mould); });
+  }, 'Mould shop'));
+  machine('Mould cart', 'Mould store', 'Rail-guided cart carrying moulds between the store and the crane in the hall.', 45, 32.5, 0, g => { bx(g, 1.6, 0.6, 1.2, 0, 0, 0, M.robot); bx(g, 1.2, 0.8, 0.9, 0, 0.6, 0, M.mould); }, 'Mould shop');
+  machine('Milling machine', 'Mould shop', 'CNC milling machine for mould repairs and change parts.', 55.5, 29.6, 0, g => {
+    bx(g, 2.2, 1.0, 1.6, 0, 0, 0, M.frame); bx(g, 0.8, 1.6, 0.8, 0.4, 1.0, -0.3, M.white); bx(g, 2.6, 2.4, 2.0, 0, 0, 0, M.guard);
+  }, 'Mould shop');
+  machine('Surface grinder', 'Mould shop', 'Surface grinder for mould plates and parting lines.', 59.5, 29.6, 0, g => { bx(g, 1.8, 1.0, 1.2, 0, 0, 0, M.blue); bx(g, 0.5, 0.9, 0.5, 0, 1.0, -0.3, M.white); }, 'Mould shop');
+  machine('Polishing benches', 'Mould shop', 'Benches for polishing cavities to food-contact surface finish.', 64, 29.3, 0, g => bx(g, 4, 0.9, 0.8, 0, 0, 0, M.steel), 'Mould shop');
+  machine('Dry-ice mould cleaner', 'Mould shop', 'Cleans moulds without water or chemicals.', 67.8, 30.5, 0, g => { bx(g, 0.9, 1.1, 0.7, 0, 0, 0, M.white); cy(g, 0.25, 0.5, 0, 1.1, 0, M.blue); }, 'Mould shop');
+  machine('Mould test water circuit', 'Mould shop', 'Pressure and flow test of mould cooling channels after repair.', 67.8, 35.5, 0, g => { bx(g, 1.0, 1.4, 0.8, 0, 0, 0, M.blue); cy(g, 0.1, 1.0, 0.4, 0.4, 0.5, M.steel, 'x'); }, 'Mould shop');
+  machine('Workbenches', 'Mould shop', 'Fitting benches with vices and tool cabinets.', 60, 37.6, 0, g => { bx(g, 12, 0.9, 0.8, 0, 0, 0, M.steel); bx(g, 1.0, 1.6, 0.5, 6.6, 0, 0, M.red); }, 'Mould shop');
+  machine('Handwash and sanitiser station', 'Changing & hygiene', 'The only way into the hygiene zone: handwash, sanitiser, hairnets and boot wash before the door to the hall.', 77, 27.4, 0, g => {
+    bx(g, 5, 0.9, 0.6, 0, 0, 0, M.white); for (let k = -2; k <= 2; k += 1) cy(g, 0.03, 0.3, k, 0.9, -0.15, M.steel);
+  }, 'Welfare');
+  machine('Lockers', 'Changing & hygiene', 'Lockers for personal clothing and clean workwear issue.', 77, 33, 0, g => { [-2.2, 0.8, 3.8].forEach(zz => bx(g, 10, 1.9, 0.5, 0, 0, zz, M.cab)); }, 'Welfare');
+  bx(world, 60, 0.03, 2.2, 54, 0, 41.5, M.green);
+  [40.1, 42.9].forEach(zz => { for (let x = 25; x < 84; x += 6) bx(world, 5, 0.06, 0.06, x + 2.5, 1.0, zz, M.robot); for (let x = 25; x <= 84; x += 6) bx(world, 0.06, 1.05, 0.06, x, 0, zz, M.robot); });
+  machine('Spares shelving', 'Spares', 'Shelving for press and line spares; a locked cage for food-grade lubricants.', 31, 49, 0, g => {
+    [-3.5, -0.5, 2.5].forEach(zz => bx(g, 10, 2.2, 0.6, 0, 0, zz, M.upright));
+  }, 'Storage');
+  machine('Charging bays', 'Charging', 'Charging points for forklifts and AGVs, with extraction fan and eyewash.', 25, 63, 0, g => {
+    [-5, -2, 1, 4, 7].forEach(zz => bx(g, 0.5, 1.4, 0.8, 0, 0, zz, M.dark));
+  }, 'Utilities');
+  [[29, 59.5], [29, 64]].forEach((q, i) => machine('Counterbalance forklift ' + (i + 3) + ' (charging)', 'Charging', 'Spare forklift on charge.', q[0], q[1], -Math.PI / 2, g => forklift(g, false), 'Vehicles'));
+  [[33.5, 66.5], [33.5, 69.5]].forEach((q, i) => machine('AGV ' + (i + 3) + ' (charging)', 'Charging', 'Spare AGV on charge.', q[0], q[1], Math.PI / 2, g => agvBody(g), 'Vehicles'));
+  // expansion: two future press footprints, dashed
+  const dashM = new THREE.LineDashedMaterial({ color: 0x7a858f, dashSize: 0.8, gapSize: 0.5 });
+  [[40, 47], [40, 58]].forEach(q => {
+    const pts = [[q[0], q[1]], [q[0] + 12, q[1]], [q[0] + 12, q[1] + 8], [q[0], q[1] + 8], [q[0], q[1]]].map(r => new THREE.Vector3(r[0], 0.06, r[1]));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), dashM); l.computeLineDistances(); world.add(l);
+  });
+  machine('Canteen tables', 'Canteen', 'Seating for about 45 people (one shift) with servery and vending.', 62, 49.5, 0, g => {
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) bx(g, 2.4, 0.75, 1.0, -4.5 + c * 4, 0, -3 + r * 2.8, M.wood);
+    bx(g, 6, 1.0, 0.8, 1, 0, 5.4, M.steel);
+  }, 'Welfare');
+  machine('Toilets and first aid', 'Toilets, first aid', 'Toilets, showers and a first-aid room, outside the hygiene zone.', 77, 49.5, 0, g => {
+    for (let k = 0; k < 5; k++) bx(g, 1.6, 2.2, 1.8, -4 + k * 2, 0, -3.5, M.white); bx(g, 4, 2.6, 4, 3, 0, 3, M.slab);
+  }, 'Welfare');
+  // offices: 2 floors
+  bx(world, 30, 7.4, 16, 69, 0, 64, M.glass);
+  bx(world, 29.8, 0.25, 15.8, 69, 3.6, 64, M.slab);
+  bx(world, 30, 0.3, 16, 69, 7.4, 64, M.slab);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) { bx(world, 1.6, 0.75, 0.8, 58 + c * 4.4, 0, 60 + r * 7, M.wood); bx(world, 1.6, 0.75, 0.8, 58 + c * 4.4, 3.85, 60 + r * 7, M.wood); }
+  // car park
+  bx(world, 38, 0.03, 11, 63, -0.05, 84.5, M.road);
+  for (let c = 0; c < 14; c++) for (let r = 0; r < 2; r++) if (rnd() < 0.7) bx(world, 1.8, 1.4, 4.2, 45.5 + c * 2.6, 0, 81.6 + r * 5.8, M.car);
+
+  // ---------- people ----------
+  // White coats and blue hairnets inside the hygiene zone; hi-vis vests and hard hats outside it.
+  const PM = { vest: mt(0xcfdc2a), coat: mt(0xf6f7f9), trousers: mt(0x2e3946), skin: mt(0xd6a487), cap: mt(0x4f9fe0), hard: mt(0xf0b400) };
+  const GS = new THREE.SphereGeometry(1, 14, 10);
+  function person(g, hyg) {
+    [['legL', -0.11], ['legR', 0.11]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 0.9, 0); g.add(p); bx(p, 0.14, 0.88, 0.17, 0, -0.88, 0, PM.trousers); });
+    bx(g, 0.42, 0.62, 0.25, 0, 0.86, 0, hyg ? PM.coat : PM.vest);
+    if (hyg) bx(g, 0.44, 0.42, 0.27, 0, 0.5, 0, PM.coat);
+    [['armL', -0.27], ['armR', 0.27]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 1.44, 0); g.add(p); bx(p, 0.1, 0.58, 0.12, 0, -0.58, 0, hyg ? PM.coat : PM.vest); });
+    const hd = new THREE.Mesh(GS, PM.skin); hd.scale.setScalar(0.13); hd.position.set(0, 1.64, 0); hd.castShadow = true; g.add(hd);
+    cy(g, hyg ? 0.14 : 0.15, hyg ? 0.07 : 0.09, 0, 1.69, 0, hyg ? PM.cap : PM.hard);
+  }
+  const people = [];
+  function worker(name, zone, spec, hyg, pts, target) {
+    const g = machine(name, zone, spec, pts[0][0], pts[0][1], 0, gg => person(gg, hyg), 'People');
+    const w = { g, pts, i: pts.length > 1 ? 1 : 0, wait: pts[0][2] || 0, phase: people.length * 1.3, target,
+      legs: [g.getObjectByName('legL'), g.getObjectByName('legR')], arms: [g.getObjectByName('armL'), g.getObjectByName('armR')] };
+    people.push(w); return w;
+  }
+  function pose(w, moving, dt) {
+    w.phase += dt * 7 * moving;
+    const a = moving ? Math.sin(w.phase) * 0.55 : 0;
+    w.legs[0].rotation.x = a; w.legs[1].rotation.x = -a; w.arms[0].rotation.x = -a * 0.8; w.arms[1].rotation.x = a * 0.8;
+  }
+  function moveWorker(w, dt, mult) {
+    let goal = w.target ? w.target() : null;
+    const fixed = !!goal;
+    if (!goal) { if (w.wait > 0) { w.wait -= dt * mult; pose(w, 0, dt); return; } goal = w.pts[w.i]; }
+    const dx = goal[0] - w.g.position.x, dz = goal[1] - w.g.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.05) { if (!fixed) { w.wait = goal[2] || 0; w.i = (w.i + 1) % w.pts.length; } pose(w, 0, dt); return; }
+    const k = Math.min(1, (1.25 * mult * dt) / d);
+    w.g.position.x += dx * k; w.g.position.z += dz * k; w.g.rotation.y = Math.atan2(dx, dz);
+    pose(w, 1, dt * mult);
+  }
+  // Doors into the moulding hall: the mould shop door lines up with the gap between lid presses L1 and L2.
+  function viaDoor(w, goal, dx) {
+    const x = w.g.position.x, z = w.g.position.z, inHall = z < 26.2, goalHall = goal[1] < 26;
+    if (inHall !== goalHall) {
+      if (!inHall) return [dx, 25.8];
+      if (z < 19.5 && Math.abs(x - dx) > 0.3) return [dx, 15.4];
+      return [dx, 26.6];
+    }
+    if (inHall && z > 19.5 && goal[1] < 19.5) return [dx, 15.4];
+    return goal;
+  }
+  // The AGV loop splits the hall: people cross it only at the two zebra crossings (x 40.4 and 68.6).
+  function viaCross(w, goal) {
+    const x = w.g.position.x, z = w.g.position.z;
+    if (z > 26 || goal[1] > 26 || x > 84 || goal[0] > 84) return goal;
+    const north = z < 11, goalNorth = goal[1] < 11;
+    if (north === goalNorth) return goal;
+    const cx = CROSS.reduce((a, b) => Math.abs(b - goal[0]) < Math.abs(a - goal[0]) ? b : a);
+    if (Math.abs(x - cx) > 0.3) return [cx, north ? 8.2 : 15.4];
+    return [cx, goalNorth ? 8.2 : 15.4];
+  }
+  worker('Press operator 1', 'Injection moulding hall', 'Checks bases and labels, clears tote stations and refills label magazines on the base presses. Crosses the AGV loop at the zebra crossings.', true,
+    [[29, 15.2, 3], [40.4, 15.2, 0], [40.4, 7.6, 8], [40.4, 15.2, 0], [68.6, 15.2, 0], [68.6, 7.6, 8], [68.6, 15.2, 0], [79, 15.2, 4], [52, 15.2, 4]]);
+  worker('Press operator 2', 'Injection moulding hall', 'Watches the two-shot lid presses and checks seal quality at the outfeed.', true,
+    [[54, 17.4, 6], [63, 17.4, 6], [71.5, 17.4, 6], [80, 17.4, 6], [80, 16.2, 2], [54, 16.2, 2]]);
+  for (let i = 0; i < 4; i++) {
+    const x = 90 + i * 9 - 1.6;
+    worker('Line ' + (i + 1) + ' operator', 'Assembly & packing', 'Feeds cartons, clears jams and checks the vision rejects on this line.', true, [[x, 4.6, 8], [x, 8.2, 5], [x, 11.6, 6], [x, 8.2, 4]]);
+  }
+  worker('QC technician', 'QC lab', 'Takes hourly samples from the lines and runs dimension, leak, seal and label tests.', true,
+    [[90.5, 22.2, 8], [95, 22.2, 6], [99.8, 21.3, 5], [93.4, 17.2, 6]]);
+  const tech = worker('Maintenance technician', 'Mould shop and moulding hall', 'Walks to any press that breaks down and stays until it runs again.', true, [[63, 33.5, 0]],
+    () => { const p = S.presses.find(q => q.state === 'down'); return viaCross(tech, viaDoor(tech, p ? [p.d.x + (p.d.base ? 2 : -2), p.d.base ? 6.6 : 17.6] : [63, 33.5], 59.2)); });
+  const setter = worker('Mould setter', 'Mould store and moulding hall', 'Walks to a press during a colour or mould change and works with the crane.', true, [[45, 31.5, 0]],
+    () => { const p = S.presses.find(q => q.state === 'co'); return viaCross(setter, viaDoor(setter, p ? [p.d.x + (p.d.base ? -2 : 2), p.d.base ? 6.6 : 17.6] : [45, 31.5], 45)); });
+  worker('Goods-in inspector', 'Incoming store', 'Checks deliveries, supplier certificates and food-contact declarations.', false, [[19.5, 65.4, 10], [16, 66.6, 6], [19.5, 65.4, 6], [21.5, 60, 3]]);
+  worker('Dispatch clerk', 'Finished goods warehouse', 'Checks pallet labels and paperwork at the dispatch docks.', false, [[86, 70.4, 8], [100, 70.4, 5], [121, 70.4, 6], [100, 70.4, 4]]);
+  worker('Toolmaker', 'Mould shop', 'Repairs and polishes moulds and change parts.', false, [[57, 32, 10], [64, 31.2, 8], [60, 36.4, 10]]);
+  worker('Regrind operator', 'Regrind', 'Feeds clean rejects to the granulators and labels the regrind bins.', false, [[30, 32.8, 8], [30, 36.5, 5], [33.8, 36.6, 4]]);
+  worker('Shift manager', 'Offices and pedestrian spine', 'Walks from the offices along the spine to the changing rooms.', false,
+    [[55, 57.2, 6], [55, 41.5, 0], [77, 41.5, 0], [77, 39.2, 5], [77, 41.5, 0], [30, 41.5, 3], [55, 41.5, 0]]);
+  const plannerW = worker('Planner', 'Offices', 'Production planner. Start the planner area check to send them round every area: each one is scored against a target and the weak areas are listed.', false, [[66, 58, 12], [68.5, 53, 8], [72, 58, 10]]);
+
+  // ---------- AI CEO avatar ----------
+  const CM = { suit: mt(0x1d2840), shirt: mt(0xf4f6f8), tie: mt(0xc8332f), hair: mt(0x2b2420),
+    ring: new THREE.MeshStandardMaterial({ color: 0x38c6f4, emissive: 0x38c6f4, emissiveIntensity: 0.9 }) };
+  function ceoBody(g) {
+    [['legL', -0.11], ['legR', 0.11]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 0.9, 0); g.add(p); bx(p, 0.15, 0.88, 0.18, 0, -0.88, 0, CM.suit); bx(p, 0.16, 0.08, 0.27, 0, -0.9, 0.04, M.dark); });
+    bx(g, 0.46, 0.64, 0.27, 0, 0.86, 0, CM.suit);
+    bx(g, 0.14, 0.4, 0.02, 0, 1.08, 0.14, CM.shirt);
+    bx(g, 0.06, 0.34, 0.025, 0, 1.1, 0.152, CM.tie);
+    [['armL', -0.29], ['armR', 0.29]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 1.46, 0); g.add(p); bx(p, 0.11, 0.6, 0.13, 0, -0.6, 0, CM.suit); });
+    const hd = new THREE.Mesh(GS, PM.skin); hd.scale.setScalar(0.135); hd.position.set(0, 1.66, 0); hd.castShadow = true; g.add(hd);
+    const hair = new THREE.Mesh(GS, CM.hair); hair.scale.set(0.14, 0.07, 0.14); hair.position.set(0, 1.75, -0.01); g.add(hair);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 8, 48), CM.ring); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  }
+  const CEO_HOME = [64, 58];
+  const ceoG = machine('AI CEO', 'Walks the whole plant', 'Digital AI CEO. Start the walk-through to send it through every area: it reads the live data at 12 stops, notes improvements, and can ask Claude for a ranked improvement plan.',
+    CEO_HOME[0], CEO_HOME[1], Math.PI, g => ceoBody(g), 'People');
+  const ceoEl = document.createElement('div'); ceoEl.className = 'ceo-bubble';
+  const ceoName = document.createElement('b'); ceoName.textContent = 'AI CEO';
+  const ceoMsg = document.createElement('span'); ceoMsg.hidden = true;
+  ceoEl.append(ceoName, ceoMsg);
+  const ceoTag = new THREE.CSS2DObject(ceoEl); ceoTag.position.set(0, 2.3, 0); ceoG.add(ceoTag);
+  const ceoAv = { legs: [ceoG.getObjectByName('legL'), ceoG.getObjectByName('legR')], arms: [ceoG.getObjectByName('armL'), ceoG.getObjectByName('armR')], phase: 0 };
+
+  // ---------- routes, hygiene, flow ----------
+  const routeG = new THREE.Group(); world.add(routeG);
+  // AGV loop, one way, clockwise seen from above: drop station (east end) -> south leg -> return lane west (z 12.6)
+  // -> queue point at the west end -> pick lane east (z 9.4), which runs beside every base press tote station.
+  const AGV_LOOP = [[85.2, 9.4], [85.2, 12.6], [27, 12.6], [27, 9.4], [85.2, 9.4]];
+  const loopSeg = []; let loopLen = 0;
+  for (let i = 0; i < AGV_LOOP.length - 1; i++) { const d = Math.hypot(AGV_LOOP[i + 1][0] - AGV_LOOP[i][0], AGV_LOOP[i + 1][1] - AGV_LOOP[i][1]); loopSeg.push(d); loopLen += d; }
+  const Q_S = loopSeg[0] + loopSeg[1] + loopSeg[2];
+  const pickS = x => Q_S + (x - 27);
+  function loopPoint(s) {
+    s = ((s % loopLen) + loopLen) % loopLen; let i = 0;
+    while (i < loopSeg.length - 1 && s > loopSeg[i]) { s -= loopSeg[i]; i++; }
+    const A = AGV_LOOP[i], B = AGV_LOOP[i + 1], f = Math.min(1, s / loopSeg[i]);
+    return [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f];
+  }
+  const laneM = mt(0x9aa6b2, { roughness: 0.95 }), edgeM = mt(0xf0b400), paintM = mt(0xffffff), stopM = mt(0xe8662a);
+  for (let i = 0; i < AGV_LOOP.length - 1; i++) {
+    const A = AGV_LOOP[i], B = AGV_LOOP[i + 1], ux = (B[0] - A[0]) / loopSeg[i], uz = (B[1] - A[1]) / loopSeg[i], nx = -uz, nz = ux;
+    slab(routeG, [A[0] - ux, 0.025, A[1] - uz], [B[0] + ux, 0.025, B[1] + uz], 2.0, 0.01, laneM);
+    [-1, 1].forEach(sd => slab(routeG, [A[0] + nx * sd, 0.04, A[1] + nz * sd], [B[0] + nx * sd, 0.04, B[1] + nz * sd], 0.1, 0.01, edgeM));
+    for (let d = 2.5; d < loopSeg[i] - 1; d += 5) {
+      const ch = new THREE.Group(); ch.position.set(A[0] + ux * d, 0.045, A[1] + uz * d); ch.rotation.y = Math.atan2(ux, uz);
+      const m = new THREE.Mesh(CHEV, paintM); m.rotation.x = -Math.PI / 2; ch.add(m); routeG.add(ch);
+    }
+  }
+  // stop marks at each base press tote station and at the drop station; queue marks at the west end
+  pressG.slice(0, 6).forEach(g => bx(routeG, 0.25, 0.012, 2.0, g.position.x - 0.15, 0.04, 9.4, stopM));
+  bx(routeG, 2.0, 0.012, 0.25, 85.2, 0.04, 9.4, stopM);
+  [0.3, 2.9].forEach(d => { const p = loopPoint(Q_S - d); bx(routeG, 1.6, 0.012, 0.12, p[0], 0.04, p[1], paintM); });
+  // pedestrian crossings over both lanes, and the operators' walkway on the south side of the loop
+  const CROSS = [40.4, 68.6];
+  CROSS.forEach(cx => { for (let z = 8.65; z < 13.5; z += 0.6) bx(routeG, 2.4, 0.012, 0.3, cx, 0.05, z, paintM); });
+  slab(routeG, [27, 0.03, 15.2], [82, 0.03, 15.2], 1.6, 0.01, glassy(0x3c9a57, 0.45));
+  path(routeG, [[63, 0.03, 79], [63, 0.03, 72.2]], (p, a, b) => slab(p, a, b, 1.6, 0.02, glassy(0x3c9a57, 0.7)));
+  addLabel('AGV loop', 'one way · 2 m lanes', 56, 1.6, 11);
+  const agvs = [];
+  [0, 1, 2].forEach(i => agvs.push({ g: machine('AGV ' + (i + 1), 'Moulding hall to assembly',
+    'Automated guided vehicle on a one-way loop: waits at the west end, picks two tote stacks of bases at a press tote station, unloads at the assembly drop station, then returns. 1 m/s maximum, keeps 2.6 m from the AGV ahead.',
+    27, 12.6, 0, g => agvBody(g), 'Vehicles') }));
+  agvs.forEach(a => { a.totes = a.g.getObjectByName('totes'); });
+
+  const hygG = new THREE.Group(); world.add(hygG);
+  const hyg = [[24, 0], [126, 0], [126, 16.43], [102, 16.43], [102, 24.43], [84, 24.43], [84, 40], [70, 40], [70, 26], [24, 26], [24, 0]];
+  const hygM = glassy(0x3c9a57, 0.13), hygTop = mt(0x3c9a57);
+  for (let i = 0; i < hyg.length - 1; i++) {
+    const a = hyg[i], b = hyg[i + 1];
+    slab(hygG, [a[0], 1.3, a[1]], [b[0], 1.3, b[1]], 0.06, 2.6, hygM);
+    slab(hygG, [a[0], 2.6, a[1]], [b[0], 2.6, b[1]], 0.12, 0.12, hygTop);
+  }
+
+  const flowG = new THREE.Group(); world.add(flowG);
+  const flowM = mt(0x1f67c4, { emissive: 0x0b2f66, emissiveIntensity: 0.4 });
+  const flows = [[15, 82, 15, 68.5], [20.5, 18, 20.5, 11.5], [21, 8, 31, 8], [79, 8, 90, 8], [123, 12, 123, 30], [104, 82, 104, 67.5]];
+  const flowLabels = [];
+  flows.forEach((f, i) => {
+    const y = 10, A = [f[0], y, f[1]], B = [f[2], y, f[3]];
+    const dx = f[2] - f[0], dz = f[3] - f[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len;
+    slab(flowG, A, [f[2] - ux * 1.6, y, f[3] - uz * 1.6], 0.5, 0.5, flowM);
+    const head = new THREE.Mesh(GK, flowM); head.scale.set(0.9, 1.8, 0.9); head.position.set(f[2] - ux * 0.9, y, f[3] - uz * 0.9);
+    head.quaternion.setFromUnitVectors(UP, new THREE.Vector3(ux, 0, uz)); flowG.add(head);
+    const d = document.createElement('div'); d.className = 'flab'; d.textContent = String(i + 1);
+    const o = new THREE.CSS2DObject(d); o.position.set((f[0] + f[2]) / 2, y + 1.6, (f[1] + f[3]) / 2); flowG.add(o); flowLabels.push(o);
+  });
+
+  // ---------- panel: zones, counts ----------
+  const zl = document.getElementById('zones');
+  ZONES.forEach(zn => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = SW[zn.t];
+    const nm = document.createElement('span'); nm.textContent = zn.n;
+    const ar = document.createElement('span'); ar.className = 'num'; ar.textContent = zn.a + ' m²';
+    b.append(sw, nm, ar);
+    b.addEventListener('click', () => {
+      const cx = zn.x + zn.w / 2 - 63, cz = zn.z + zn.d / 2 - 36, r = Math.max(zn.w, zn.d);
+      fly([cx + r * 0.55, Math.max(14, r * 0.75), cz + r * 0.95], [cx, 0, cz]); setViewPressed(null);
+    });
+    li.appendChild(b); zl.appendChild(li);
+  });
+  const ct = document.getElementById('counts');
+  const order = ['People', 'Injection presses', 'Assembly stations', 'QC equipment', 'Material handling', 'Storage', 'Vehicles', 'Mould shop', 'Regrind', 'Silos and tanks', 'Utilities', 'Welfare', 'Waste'];
+  let total = 0;
+  order.forEach(k => { if (!counts[k]) return; total += counts[k];
+    const a = document.createElement('span'); a.textContent = k; const b = document.createElement('span'); b.className = 'num'; b.textContent = counts[k]; ct.append(a, b); });
+  const ta = document.createElement('b'); ta.textContent = 'Total items'; const tb = document.createElement('b'); tb.className = 'num'; tb.textContent = total; ct.append(ta, tb);
+
+  // ---------- views ----------
+  const VIEWS = {
+    overview: [[80, 92, 112], [0, 0, 4]],
+    plan: [[0, 165, 32], [0, 0, 2]],
+    incoming: [[-82, 34, 30], [-50, 0, -6]],
+    moulding: [[-30, 34, 14], [-8, 0, -23]],
+    assembly: [[60, 22, 12], [42, 0, -26]],
+    warehouse: [[86, 34, 66], [42, 0, 14]]
+  };
+  let tween = null;
+  function fly(pos, tgt) {
+    const p0 = camera.position.clone(), t0 = controls.target.clone(), p1 = new THREE.Vector3(...pos), t1 = new THREE.Vector3(...tgt);
+    if (reduceMotion) { camera.position.copy(p1); controls.target.copy(t1); return; }
+    tween = { p0, t0, p1, t1, start: performance.now(), dur: 900 };
+  }
+  function setViewPressed(id) { document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === id))); }
+  document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => { const v = VIEWS[b.dataset.view]; fly(v[0], v[1]); setViewPressed(b.dataset.view); }));
+
+  // ---------- toggles ----------
+  const $ = id => document.getElementById(id);
+  $('t-labels').addEventListener('change', e => labelObjs.forEach(o => o.element.classList.toggle('is-off', !e.target.checked)));
+  $('t-flow').addEventListener('change', e => { flowG.visible = e.target.checked; flowLabels.forEach(o => o.element.classList.toggle('is-off', !e.target.checked)); });
+  $('t-routes').addEventListener('change', e => { routeG.visible = e.target.checked; });
+  $('t-hygiene').addEventListener('change', e => { hygG.visible = e.target.checked; });
+  $('t-walls').addEventListener('change', e => { wallG.visible = e.target.checked; });
+
+  // ---------- picking ----------
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = $('tip'), sel = $('sel');
+  const pickSet = new Set(pickables);
+  let hovered = null, selBox = null;
+  function hit(ev) {
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hits = ray.intersectObjects(pickables, true);
+    for (const h of hits) { let o = h.object; while (o && !pickSet.has(o)) o = o.parent; if (o) return o; }
+    return null;
+  }
+  renderer.domElement.addEventListener('pointermove', ev => {
+    if (ev.pointerType === 'touch') return;
+    const o = hit(ev); hovered = o;
+    if (o) {
+      const r = vp.getBoundingClientRect();
+      tip.replaceChildren(document.createTextNode(o.userData.name));
+      const sm = document.createElement('small'); sm.textContent = o.userData.zone; tip.appendChild(sm);
+      tip.style.left = (ev.clientX - r.left) + 'px'; tip.style.top = (ev.clientY - r.top) + 'px'; tip.hidden = false;
+      renderer.domElement.style.cursor = 'pointer';
+    } else { tip.hidden = true; renderer.domElement.style.cursor = ''; }
+  });
+  renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
+  let downAt = null;
+  renderer.domElement.addEventListener('pointerdown', ev => { downAt = [ev.clientX, ev.clientY]; });
+  renderer.domElement.addEventListener('pointerup', ev => {
+    if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) return;
+    const o = hit(ev); select(o);
+  });
+  function select(o) {
+    if (selBox) { scene.remove(selBox); selBox = null; }
+    sel.replaceChildren();
+    selLive = null;
+    if (!o) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Click a machine in the model, or a row above, to see what it does.'; sel.appendChild(e); return; }
+    selBox = new THREE.BoxHelper(o, 0x1f67c4); scene.add(selBox); selBox.userData.target = o;
+    const h = document.createElement('h3'); h.textContent = o.userData.name;
+    const z = document.createElement('div'); z.className = 'z'; z.textContent = o.userData.zone;
+    const p = document.createElement('p'); p.textContent = o.userData.spec;
+    sel.append(h, z, p);
+    if (o.userData.simPress !== undefined || o.userData.simLine !== undefined) {
+      const live = document.createElement('div'); live.className = 'live'; live.id = 'sel-live'; sel.appendChild(live);
+      selLive = o; renderSelLive();
+    }
+  }
+
+  // ---------- production simulation ----------
+  // Discrete-time model, stepped in slices of up to 2 simulated seconds.
+  // OEE per press = Availability (run time / planned time) x Performance (ideal time for parts made / run time) x Quality (good / total).
+  const SR = (() => { let s = 1; return { seed(v) { s = v; }, get() { return s; }, r() { s = (s * 48271) % 2147483647; return s / 2147483647; } }; })();
+  let headless = false; // true while a what-if comparison runs on a copy of the plant
+  const expo = mean => -Math.log(1 - SR.r() * 0.999999) * mean;
+  function makeRng(seed) { let s = seed % 2147483647; return () => { s = (s * 48271) % 2147483647; return s / 2147483647; }; }
+  const expoR = (rg, mean) => -Math.log(1 - rg() * 0.999999) * mean;
+  // holdH: QC release hold in hours; cbMerge: one goods-in forklift does both jobs
+  // truckH: hours between dispatch trucks; flexLine: line 4 only runs when the base and lid buffers are full
+  const PAR = { mtbf: 8, mttr: 30, coEvery: 16, coLen: 45, perf: 93, rej: 2, agvN: 2, holdH: 4, cbMerge: false, truckH: 4, flexLine: false };
+  const STATION_CAP = 576, AGV_LOAD = 192, BASE_CAP = 12000, LID_CAP = 12000, LINE_RATE = 1700, PALLET = 960, WH_CAP = 1500, TRUCK = 22;
+  const STATE_TXT = { run: 'Running', down: 'Breakdown', co: 'Changeover', blk: 'Blocked', starved: 'Starved', standby: 'Standby' };
+  const LAMP = { run: 0x2fb35a, down: 0xe0413a, co: 0xf0a020, blk: 0x8a96a3, starved: 0x8a96a3, standby: 0x4f8fe0 };
+  const pressDefs = pressG.map((g, i) => ({ g, name: g.userData.name.replace(/^(Base|Lid) press /, ''), base: i < 6, cav: 4, ideal: i < 6 ? 15 : 10, x: g.position.x }));
+  pressG.forEach((g, i) => { g.userData.simPress = i; });
+  lineG.forEach((l, i) => { l.pal.userData.simLine = i; l.wrap.userData.simLine = i; });
+
+  function lamp(g, x, y, z) {
+    const m = new THREE.MeshStandardMaterial({ color: LAMP.run, emissive: LAMP.run, emissiveIntensity: 0.7 });
+    cy(g, 0.04, 0.5, x, y, z, M.dark);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), m); s.position.set(x, y + 0.72, z); g.add(s);
+    return m;
+  }
+  const pressLamps = pressG.map((g, i) => lamp(g, (i < 6 ? 7.5 : 6) * 0.2, 1.9, -1.3));
+  const lineLamps = lineG.map(l => lamp(l.pal, 1.3, 3.15, -1.3));
+  const wrapSpin = lineG.map(l => { let s = null; l.wrap.traverse(o => { if (o.userData && o.userData.spin) s = o; }); return s; });
+
+  let S;
+  function newSim() {
+    SR.seed(20261129);
+    S = {
+      t: 0,
+      // each press and line draws its breakdowns from its own random stream, so a what-if run sees the same failures
+      presses: pressDefs.map((d, i) => { const rg = makeRng(7001 + i * 7919);
+        return { d, rg, state: 'run', timer: 0, prog: SR.r(), total: 0, good: 0, runT: 0, downT: 0, coT: 0, blkT: 0,
+          fail: expoR(rg, PAR.mtbf * 3600), co: rg() * PAR.coEvery * 3600, perf: PAR.perf / 100 }; }),
+      station: [0, 0, 0, 0, 0, 0], baseBuf: 3000, lidBuf: 3000,
+      lines: [0, 1, 2, 3].map(i => { const rg = makeRng(90001 + i * 104729);
+        return { rg, state: 'run', timer: 0, prog: 0, sets: 0, runT: 0, downT: 0, stT: 0, blkT: 0, pal: SR.r() * PALLET, waiting: 0, fail: expoR(rg, 12 * 3600) }; }),
+      agv: [0, 1, 2].map(k => ({ phase: k < PAR.agvN ? 'return' : 'off', timer: 0, load: 0, s: Q_S - 3 - k * 2.6, target: Q_S, src: -1, busy: 0 })),
+      shiftCur: null, shifts: [], stBase: 0, stLid: 0, coCount: 0,
+      hold: [], holdRes: new Set(), wh: 900, shipped: 0, scrap: 0, sets: 0, samples: [[0, 0]], events: [],
+      nextTruck: 3 * 3600, truck: null, trucks: 0, nextDelivery: 3600, delivery: null, nextOcta: 1800, octa: 0, putPending: 0,
+      fl: FLEET.map(F => ({ pos: F.home.slice(), head: 0, q: [], task: null, phase: 'idle', path: [], pi: 0, timer: 0, loaded: false, busy: 0, moves: 0 })),
+      start: Date.now()
+    };
+  }
+
+  // --- forklifts ---
+  // Each truck has fixed hand-over corridors (exit nodes), so forklifts stay in storage zones and aisles.
+  const FL_SPEED = 2.0, FL_HANDLE = 20;
+  const FLEET = [
+    { short: 'Reach 1', role: 'Line pallets to release hold', g: reachG[0], home: [100, 25.8], exit: p => [[p[0], 25.8]] },
+    { short: 'Reach 2', role: 'Released pallets to racking', g: reachG[1], home: [106.25, 57.5], exit: p => [[p[0], 26.4]] },
+    { short: 'Reach 3', role: 'Racking to dispatch trucks', g: reachG[2], home: [121, 58.5], exit: p => [[p[0], 58.5]] },
+    { short: 'Forklift 1', role: 'Octabins to tipping station', g: cbG[0], home: [20, 42], route: cbRoute },
+    { short: 'Forklift 2', role: 'Unloading deliveries', g: cbG[1], home: [14, 68.5], route: cbRoute }
+  ];
+  FLEET.forEach(F => { F.load = F.g.getObjectByName('load'); });
+  const cleanPath = pts => pts.filter((q, i) => i === 0 || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 0.01);
+  // Goods-in side: the south half (docks, packaging aisles) links along z 68.5, the north half (octabin store front,
+  // tipping station) along the wall corridor x 23.45, so either forklift can safely do both jobs.
+  function cbRoute(a, b) {
+    const south = p => p[1] >= 43;
+    if (south(a) && south(b)) return cleanPath([a, [a[0], 68.5], [b[0], 68.5], b]);
+    if (!south(a) && !south(b)) return cleanPath([a, [23.45, a[1]], [23.45, b[1]], b]);
+    const s = south(a) ? a : b, n = south(a) ? b : a, p = [s, [s[0], 68.5], [23.45, 68.5], [23.45, n[1]], n];
+    return cleanPath(south(a) ? p : p.reverse());
+  }
+  function route(F, a, b) {
+    if (F.route) return F.route(a, b);
+    return cleanPath([a, ...F.exit(a), ...F.exit(b).reverse(), b]);
+  }
+  function flStep(f, F, h) {
+    if (f.phase === 'home' && f.q.length) f.phase = 'idle';
+    if (f.task) f.busy += h;
+    if (f.phase === 'idle') {
+      if (!f.q.length) {
+        if (Math.hypot(f.pos[0] - F.home[0], f.pos[1] - F.home[1]) > 0.5) { f.path = route(F, f.pos, F.home); f.pi = 0; f.phase = 'home'; }
+        return;
+      }
+      f.task = f.q.shift(); f.path = route(F, f.pos, f.task.pick); f.pi = 0; f.phase = 'toPick';
+    }
+    if (f.phase === 'toPick' || f.phase === 'toDrop' || f.phase === 'home') {
+      let rem = h * FL_SPEED;
+      while (rem > 0 && f.pi < f.path.length - 1) {
+        const b = f.path[f.pi + 1], dx = b[0] - f.pos[0], dz = b[1] - f.pos[1], d = Math.hypot(dx, dz);
+        if (d > 1e-6) f.head = Math.atan2(dx, dz);
+        if (d <= rem) { f.pos = [b[0], b[1]]; rem -= d; f.pi++; } else { f.pos = [f.pos[0] + dx / d * rem, f.pos[1] + dz / d * rem]; rem = 0; }
+      }
+      if (f.pi >= f.path.length - 1) {
+        if (f.phase === 'home') f.phase = 'idle';
+        else { f.phase = f.phase === 'toPick' ? 'lift' : 'lower'; f.timer = FL_HANDLE; }
+      }
+      return;
+    }
+    f.timer -= h; if (f.timer > 0) return;
+    if (f.phase === 'lift') { f.loaded = true; if (f.task.onPick) f.task.onPick(); f.path = route(F, f.pos, f.task.drop); f.pi = 0; f.phase = 'toDrop'; }
+    else if (f.phase === 'lower') { f.loaded = false; f.moves++; if (f.task.done) f.task.done(); f.task = null; f.phase = 'idle'; }
+  }
+  // reserve a free pallet place in the release hold (falls back to sharing one if all 36 are taken)
+  function holdSlot() {
+    const free = []; HOLD_SLOTS.forEach((s, i) => { if (!S.holdRes.has(i)) free.push(i); });
+    const i = free.length ? free[Math.floor(SR.r() * free.length)] : Math.floor(SR.r() * HOLD_SLOTS.length);
+    S.holdRes.add(i); return i;
+  }
+  const rackSlot = () => [[93.25, 99.75, 106.25, 112.75].at(Math.floor(SR.r() * 4)), 29.5 + SR.r() * 25];
+  function logistics() {
+    // released pallets: put away in the racking
+    for (const it of S.hold) {
+      if (it.tasked) continue;
+      if (S.t - it.t < PAR.holdH * 3600 || S.wh + S.putPending >= WH_CAP) break;
+      it.tasked = true; S.putPending++;
+      S.fl[1].q.push({ pick: it.slot, drop: rackSlot(), onPick() { S.hold.splice(S.hold.indexOf(it), 1); S.holdRes.delete(it.si); }, done() { S.putPending--; S.wh++; } });
+    }
+    // dispatch trucks, alternating docks 1 and 3
+    if (!S.truck && S.t >= S.nextTruck) {
+      S.nextTruck = S.t + PAR.truckH * 3600;
+      const n = Math.min(TRUCK, S.wh);
+      if (n) {
+        const dock = S.trucks % 2; S.truck = { dock, need: n, loaded: 0 };
+        log('Truck at dock ' + (dock ? 3 : 1) + ' for ' + n + ' pallets', 'good');
+        for (let k = 0; k < n; k++) S.fl[2].q.push({ pick: rackSlot(), drop: [dock ? 110.75 : 88.75, 69.6], onPick() { S.wh = Math.max(0, S.wh - 1); },
+          done() { S.shipped++; S.truck.loaded++; if (S.truck.loaded >= S.truck.need) { log('Truck dispatched with ' + S.truck.need + ' pallets', 'good'); S.truck = null; S.trucks++; } } });
+      }
+    }
+    // octabin to the tipping station
+    if (S.t >= S.nextOcta) { S.nextOcta = S.t + 2.5 * 3600; S.fl[3].q.push({ pick: [3 + SR.r() * 12.5, 40], drop: [15, 12.6], done() { S.octa++; } }); }
+    // goods-in delivery
+    if (!S.delivery && S.t >= S.nextDelivery) {
+      S.nextDelivery = S.t + 8 * 3600; S.delivery = { n: 16, done: 0 };
+      log('Delivery truck at goods-in, 16 pallets', 'good');
+      for (let k = 0; k < 16; k++) {
+        const pack = SR.r() < 0.6;
+        S.fl[PAR.cbMerge ? 3 : 4].q.push({ pick: [9.75, 69.6], drop: pack ? [SR.r() < 0.5 ? 6.25 : 11.75, 45 + SR.r() * 20] : [3 + SR.r() * 12.5, 40],
+          done() { S.delivery.done++; if (S.delivery.done >= S.delivery.n) { log('Delivery unloaded', 'good'); S.delivery = null; } } });
+      }
+    }
+  }
+  // Warm-up runs one full shift before the run starts. The sim clock then starts at the real local time of
+  // the reset, so in Real time mode it keeps pace with the wall clock.
+  const WARM = 24 * 3600;
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const two = n => String(n).padStart(2, '0');
+  const hms = (d, secs) => two(d.getHours()) + ':' + two(d.getMinutes()) + (secs === false ? '' : ':' + two(d.getSeconds()));
+  const simDate = t => new Date(S.start + (t - WARM) * 1000);
+  function simClock(t, secs) { if (t < WARM) return 'Warm-up'; const d = simDate(t); return DAYS[d.getDay()] + ' ' + hms(d, secs); }
+  function shift(t) { const h = simDate(t).getHours(); return 'Shift ' + (h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C'); }
+  function log(msg, kind) { S.events.unshift({ t: S.t, msg, kind }); if (S.events.length > 40) S.events.pop(); evDirty = true; }
+
+  function stepPress(p, i, h) {
+    if (p.state === 'down' || p.state === 'co') {
+      p.timer -= h; if (p.state === 'down') p.downT += h; else p.coT += h;
+      if (p.timer <= 0) p.state = 'run';
+      return;
+    }
+    const base = p.d.base;
+    const room = p.state === 'blk'
+      ? (base ? S.station[i] <= STATION_CAP - AGV_LOAD : S.lidBuf <= LID_CAP - 2000)
+      : (base ? S.station[i] + p.d.cav <= STATION_CAP : S.lidBuf + p.d.cav <= LID_CAP);
+    if (!room) {
+      if (p.state !== 'blk') log(p.d.name + ' blocked: ' + (base ? 'tote station full, no AGV free' : 'lid buffer full'), 'warn');
+      p.state = 'blk'; p.blkT += h; return;
+    }
+    p.state = 'run'; p.runT += h; p.fail -= h; p.co -= h;
+    if (p.fail <= 0) {
+      const d = Math.max(5, expoR(p.rg, PAR.mttr)); p.state = 'down'; p.timer = d * 60; p.fail = expoR(p.rg, PAR.mtbf * 3600);
+      log(p.d.name + ' breakdown, ' + Math.round(d) + ' min to repair', 'bad'); return;
+    }
+    if (p.co <= 0) {
+      p.state = 'co'; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; S.coCount++;
+      log(p.d.name + ' colour or mould change, ' + PAR.coLen + ' min', 'warn'); return;
+    }
+    p.prog += h * p.perf / p.d.ideal;
+    while (p.prog >= 1) {
+      p.prog -= 1;
+      let good = 0; for (let c = 0; c < p.d.cav; c++) if (SR.r() >= PAR.rej / 100) good++;
+      p.total += p.d.cav; p.good += good; S.scrap += p.d.cav - good;
+      if (base) S.station[i] += good; else S.lidBuf += good;
+    }
+    // minor stops and slow cycles: cycle speed wanders around the target
+    p.perf = Math.min(1, Math.max(0.6, p.perf + (PAR.perf / 100 - p.perf) * 0.03 + (SR.r() - 0.5) * 0.012));
+  }
+  function stepLine(L, i, h) {
+    if (L.state === 'down') { L.timer -= h; L.downT += h; if (L.timer <= 0) L.state = 'run'; return; }
+    // Flex line: line 4 stands by (planned, so not counted against availability) and starts only when both
+    // buffers hold a good stock; it stops again before it would starve the three core lines.
+    if (i === 3 && PAR.flexLine) {
+      if (L.state === 'standby') {
+        if (S.baseBuf > 4000 && S.lidBuf > 4000) { L.state = 'run'; log('Line 4 (flex) started: buffers are full', 'good'); } else { L.sbT = (L.sbT || 0) + h; return; }
+      } else if (S.baseBuf < 800 || S.lidBuf < 800) { L.state = 'standby'; L.sbT = (L.sbT || 0) + h; return; }
+    } else if (L.state === 'standby') L.state = 'run';
+    if (L.waiting >= 2) { if (L.state !== 'blk') log('Line ' + (i + 1) + ' blocked: pallet not collected', 'warn'); L.state = 'blk'; L.blkT += h; return; }
+    L.fail -= h;
+    if (L.fail <= 0) { const d = Math.max(4, expoR(L.rg, 15)); L.state = 'down'; L.timer = d * 60; L.fail = expoR(L.rg, 12 * 3600); log('Line ' + (i + 1) + ' stop, ' + Math.round(d) + ' min', 'bad'); return; }
+    L.prog += h * LINE_RATE / 3600;
+    const n = Math.min(Math.floor(L.prog), S.baseBuf, S.lidBuf);
+    if (n <= 0 && L.prog >= 1) {
+      L.state = 'starved'; L.stT += h; L.prog = 1;
+      if (S.baseBuf < 1) S.stBase += h; if (S.lidBuf < 1) S.stLid += h;
+      return;
+    }
+    L.state = 'run'; L.runT += h; L.prog -= n; S.baseBuf -= n; S.lidBuf -= n; L.sets += n; S.sets += n; L.pal += n;
+    while (L.pal >= PALLET) {
+      L.pal -= PALLET; L.waiting++;
+      const si = holdSlot();
+      S.fl[0].q.push({ pick: PICKS[i], drop: HOLD_SLOTS[si], onPick() { L.waiting--; }, done() { S.hold.push({ t: S.t, si, slot: HOLD_SLOTS[si], tasked: false }); } });
+    }
+  }
+  // AGVs only drive forward round the loop and never close within AGV_GAP of the AGV ahead,
+  // so an AGV loading at a station holds the ones behind it, as on a real single-lane loop.
+  const AGV_GAP = 2.6, AGV_SPEED = 1.0;
+  function gapAhead(a) {
+    let g = Infinity;
+    S.agv.forEach(o => { if (o === a || o.phase === 'off') return; const d = ((o.s - a.s) % loopLen + loopLen) % loopLen; if (d > 1e-6 && d < g) g = d; });
+    return g;
+  }
+  function drive(a, target, h) {
+    const d = ((target - a.s) % loopLen + loopLen) % loopLen;
+    const len = Math.max(0, Math.min(d, h * AGV_SPEED, gapAhead(a) - AGV_GAP));
+    a.s = (a.s + len) % loopLen;
+    return d - len < 1e-6;
+  }
+  function stepAgv(a, k, h) {
+    if (a.phase === 'off') { if (k < PAR.agvN) { a.phase = 'return'; a.s = (Q_S - 8 + loopLen) % loopLen; } return; }
+    if (a.phase !== 'queue') a.busy += h;
+    if (a.phase === 'return') { if (drive(a, Q_S, h)) a.phase = 'queue'; return; }
+    if (a.phase === 'queue') {
+      if (k >= PAR.agvN) { a.phase = 'off'; return; }
+      let best = -1, q = AGV_LOAD - 1;
+      S.station.forEach((v, i) => { if (v > q && !S.agv.some(o => o !== a && o.src === i)) { q = v; best = i; } });
+      if (best < 0) return;
+      a.src = best; a.target = pickS(pressDefs[best].x - 0.15); a.phase = 'toPick'; return;
+    }
+    if (a.phase === 'toPick') { if (drive(a, a.target, h)) { a.phase = 'load'; a.timer = 45; } return; }
+    if (a.phase === 'toDrop') { if (drive(a, 0, h)) { a.phase = 'unload'; a.timer = 45; } return; }
+    a.timer -= h; if (a.timer > 0) return;
+    if (a.phase === 'load') { const take = Math.min(AGV_LOAD, S.station[a.src]); S.station[a.src] -= take; a.load = take; a.src = -1; a.phase = 'toDrop'; }
+    else if (a.phase === 'unload') { if (S.baseBuf + a.load > BASE_CAP) { a.timer = 10; return; } S.baseBuf += a.load; a.load = 0; a.phase = 'return'; }
+  }
+  function step(h) {
+    S.t += h;
+    S.presses.forEach((p, i) => stepPress(p, i, h));
+    S.agv.forEach((a, k) => stepAgv(a, k, h));
+    S.lines.forEach((L, i) => stepLine(L, i, h));
+    logistics();
+    S.fl.forEach((f, k) => flStep(f, FLEET[k], h));
+    const last = S.samples[S.samples.length - 1];
+    if (S.t - last[0] >= 300) { S.samples.push([S.t, S.sets]); while (S.samples.length > 2 && S.t - S.samples[1][0] >= 3600) S.samples.shift(); }
+    trackShift();
+  }
+
+  // --- shifts and losses ---
+  // A shift record holds the change in every press counter between its start and end snapshots.
+  function snapNow() { return { sets: S.sets, scrap: S.scrap, presses: S.presses.map(p => ({ runT: p.runT, downT: p.downT, coT: p.coT, blkT: p.blkT, total: p.total, good: p.good })) }; }
+  function deltaOf(snap) {
+    return S.presses.map((p, i) => { const s = snap.presses[i];
+      return { d: p.d, runT: p.runT - s.runT, downT: p.downT - s.downT, coT: p.coT - s.coT, blkT: p.blkT - s.blkT, total: p.total - s.total, good: p.good - s.good }; });
+  }
+  // Lost press minutes by OEE loss: stops (availability), slow cycles and minor stops (performance), rejects (quality).
+  function lossesOf(list) {
+    const r = { Breakdowns: 0, Changeovers: 0, Blocked: 0, 'Minor stops': 0, Rejects: 0 }, m = [];
+    list.forEach(p => {
+      const ip = p.d.ideal / p.d.cav, perf = Math.max(0, p.runT - p.total * ip), q = (p.total - p.good) * ip;
+      r.Breakdowns += p.downT; r.Changeovers += p.coT; r.Blocked += p.blkT; r['Minor stops'] += perf; r.Rejects += q;
+      m.push({ label: p.d.name, v: (p.downT + p.coT + p.blkT + perf + q) / 60 });
+    });
+    return { reasons: Object.keys(r).map(k => ({ label: k, v: r[k] / 60 })), machines: m };
+  }
+  function shiftInfo(t) {
+    const d = simDate(t), h = d.getHours(), base = new Date(d.getTime());
+    if (h < 6) base.setDate(base.getDate() - 1);
+    const L = h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C';
+    return { key: base.toDateString() + L, label: DAYS[base.getDay()] + ' ' + L };
+  }
+  function shiftSummary(cur) {
+    const list = deltaOf(cur.snap), L = lossesOf(list);
+    return { label: cur.label, partial: cur.partial, o: oeeOf(list), sets: S.sets - cur.snap.sets, scrap: S.scrap - cur.snap.scrap, losses: L };
+  }
+  function trackShift() {
+    const info = shiftInfo(S.t);
+    if (!S.shiftCur) { S.shiftCur = { key: info.key, label: info.label, snap: snapNow(), partial: true }; return; }
+    if (info.key === S.shiftCur.key) return;
+    const r = shiftSummary(S.shiftCur);
+    S.shifts.unshift(r); if (S.shifts.length > 12) S.shifts.pop();
+    if (!headless && typeof paScope === 'number') paScope = Math.min(paScope + 1, S.shifts.length - 1);
+    log('Shift ' + r.label + ' closed: OEE ' + (r.o.O * 100).toFixed(1) + '%, ' + Math.round(r.sets).toLocaleString('en-GB') + ' sets', 'good');
+    S.shiftCur = { key: info.key, label: info.label, snap: snapNow(), partial: false };
+  }
+  function advance(sec, maxStep) { const ms = maxStep || 2; while (sec > 0) { const h = Math.min(ms, sec); step(h); sec -= h; } }
+  function oeeOf(list) {
+    let run = 0, plan = 0, ideal = 0, tot = 0, good = 0;
+    list.forEach(p => { run += p.runT; plan += p.runT + p.downT + p.coT + p.blkT; ideal += p.total * p.d.ideal / p.d.cav; tot += p.total; good += p.good; });
+    const A = plan ? run / plan : 0, P = run ? ideal / run : 0, Q = tot ? good / tot : 0;
+    return { A, P, Q, O: A * P * Q };
+  }
+  function rate() { const s0 = S.samples[0], dt = S.t - s0[0]; return dt > 60 ? (S.sets - s0[1]) / (dt / 3600) : 0; }
+
+  // --- UI ---
+  const pct = (v, d) => (v * 100).toFixed(d === undefined ? 0 : d) + '%';
+  const fmt = v => Math.round(v).toLocaleString('en-GB');
+  function chip(el, st) { el.className = 'chip st-' + st; el.replaceChildren(document.createElement('i'), document.createTextNode(STATE_TXT[st])); }
+  const pressRows = pressDefs.map((d, i) => {
+    const tr = document.createElement('tr'); const cells = [0, 1, 2, 3, 4, 5].map(() => document.createElement('td'));
+    cells[0].textContent = d.name; [2, 3, 4, 5].forEach(c => cells[c].className = 'n'); cells[5].style.fontWeight = '600';
+    const c = document.createElement('span'); cells[1].appendChild(c);
+    tr.append(...cells); tr.addEventListener('click', () => select(pressG[i])); $('press-tbl').tBodies[0].appendChild(tr);
+    return { cells, c };
+  });
+  const lineRows = lineG.map((l, i) => {
+    const tr = document.createElement('tr'); const cells = [0, 1, 2, 3].map(() => document.createElement('td'));
+    cells[0].textContent = 'Line ' + (i + 1); cells[2].className = cells[3].className = 'n';
+    const c = document.createElement('span'); cells[1].appendChild(c);
+    tr.append(...cells); tr.addEventListener('click', () => select(l.pal)); $('line-tbl').tBodies[0].appendChild(tr);
+    return { cells, c };
+  });
+  const FL_TXT = { idle: 'Idle', home: 'Returning', toPick: 'To pick-up', lift: 'Lifting', toDrop: 'Carrying', lower: 'Setting down' };
+  const flRows = FLEET.map(F => {
+    const tr = document.createElement('tr'); const cells = [0, 1, 2, 3].map(() => document.createElement('td'));
+    cells[0].textContent = F.short; tr.title = F.role; cells[2].className = cells[3].className = 'n';
+    tr.append(...cells); tr.addEventListener('click', () => select(F.g)); $('fl-tbl').tBodies[0].appendChild(tr);
+    return cells;
+  });
+  const bufEl = $('buf'), bufRows = {};
+  [['station', 'Bases at press tote stations', true], ['base', 'Bases waiting at assembly', true], ['lid', 'Lids waiting at assembly', true],
+   ['agv', 'AGVs busy', true], ['pick', 'Pallets waiting at line pick-ups', false], ['truck', 'Dispatch truck', false], ['deliv', 'Goods-in delivery', false], ['hold', 'Pallets in release hold', false], ['wh', 'Pallets in warehouse', true], ['ship', 'Pallets shipped', false],
+   ['sets', 'Sets packed since reset', false], ['scrap', 'Rejected parts to recycling', false]].forEach(r => {
+    const a = document.createElement('span'); a.textContent = r[1]; const b = document.createElement('span'); b.className = 'num';
+    bufEl.append(a, b); let bar = null;
+    if (r[2]) { const w = document.createElement('div'); w.className = 'bar'; bar = document.createElement('b'); w.appendChild(bar); bufEl.appendChild(w); }
+    bufRows[r[0]] = { b, bar };
+  });
+  function setBuf(k, txt, frac) { bufRows[k].b.textContent = txt; if (bufRows[k].bar) bufRows[k].bar.style.width = Math.max(0, Math.min(100, frac * 100)) + '%'; }
+  let evDirty = true, selLive = null;
+  function renderSelLive() {
+    const box = document.getElementById('sel-live'); if (!box || !selLive) return;
+    const cell = (k, v) => { const d = document.createElement('div'); const s = document.createElement('small'); s.textContent = k; const b = document.createElement('b'); b.textContent = v; d.append(s, b); return d; };
+    if (selLive.userData.simPress !== undefined) {
+      const p = S.presses[selLive.userData.simPress], o = oeeOf([p]);
+      const w = document.createElement('div'); w.className = 'wide'; const c = document.createElement('span'); chip(c, p.state);
+      w.append(c, document.createTextNode(' · ' + fmt(p.good) + ' good parts · ' + fmt(p.total - p.good) + ' rejects'));
+      box.replaceChildren(cell('OEE', pct(o.O, 1)), cell('A', pct(o.A)), cell('P', pct(o.P)), cell('Q', pct(o.Q)), w);
+    } else {
+      const L = S.lines[selLive.userData.simLine], plan = L.runT + L.downT + L.stT + L.blkT;
+      const w = document.createElement('div'); w.className = 'wide'; const c = document.createElement('span'); chip(c, L.state); w.append(c);
+      box.replaceChildren(cell('Avail.', pct(plan ? L.runT / plan : 0)), cell('Sets', fmt(L.sets)), cell('Down', Math.round(L.downT / 60) + ' min'), cell('Starved', Math.round(L.stT / 60) + ' min'), w);
+    }
+  }
+  function renderUI() {
+    const o = oeeOf(S.presses);
+    $('k-oee').textContent = pct(o.O, 1); $('k-a').textContent = pct(o.A, 1); $('k-p').textContent = pct(o.P, 1); $('k-q').textContent = pct(o.Q, 1);
+    $('k-rate').textContent = fmt(rate()); $('k-sim').textContent = simClock(S.t, speed <= 60) + ' · ' + shift(S.t);
+    $('k-real').textContent = hms(new Date()); $('k-speed').textContent = speed === 1 ? 'real time' : speed + '×';
+    S.presses.forEach((p, i) => { const r = pressRows[i], q = oeeOf([p]); chip(r.c, p.state); r.cells[2].textContent = pct(q.A); r.cells[3].textContent = pct(q.P); r.cells[4].textContent = pct(q.Q); r.cells[5].textContent = pct(q.O); });
+    S.lines.forEach((L, i) => { const r = lineRows[i], plan = L.runT + L.downT + L.stT + L.blkT; chip(r.c, L.state); r.cells[2].textContent = pct(plan ? L.runT / plan : 0); r.cells[3].textContent = fmt(L.sets); });
+    const st = S.station.reduce((a, b) => a + b, 0), busy = S.agv.filter(a => a.phase !== 'queue' && a.phase !== 'off').length;
+    setBuf('station', fmt(st), st / (STATION_CAP * 6)); setBuf('base', fmt(S.baseBuf), S.baseBuf / BASE_CAP); setBuf('lid', fmt(S.lidBuf), S.lidBuf / LID_CAP);
+    setBuf('agv', busy + ' of ' + PAR.agvN, busy / Math.max(1, PAR.agvN)); setBuf('hold', fmt(S.hold.length)); setBuf('wh', fmt(S.wh) + ' / ' + fmt(WH_CAP), S.wh / WH_CAP);
+    setBuf('ship', fmt(S.shipped)); setBuf('sets', fmt(S.sets)); setBuf('scrap', fmt(S.scrap));
+    setBuf('pick', fmt(S.lines.reduce((a, L) => a + L.waiting, 0)));
+    setBuf('truck', S.truck ? 'Dock ' + (S.truck.dock ? 3 : 1) + ', loaded ' + S.truck.loaded + ' of ' + S.truck.need : 'None at dock');
+    setBuf('deliv', S.delivery ? 'Unloading ' + S.delivery.done + ' of ' + S.delivery.n : 'None at dock');
+    S.fl.forEach((f, k) => { const c = flRows[k]; c[1].textContent = FL_TXT[f.phase] + (f.q.length ? ' (+' + f.q.length + ')' : ''); c[2].textContent = fmt(f.moves); c[3].textContent = pct(S.t ? f.busy / S.t : 0); });
+    if (evDirty) {
+      const ul = $('log'); ul.replaceChildren();
+      S.events.slice(0, 8).forEach(e => { const li = document.createElement('li'); const tm = document.createElement('time'); tm.textContent = simClock(e.t, false); const m = document.createElement('span'); m.className = e.kind; m.textContent = e.msg; li.append(tm, m); ul.appendChild(li); });
+      evDirty = false;
+    }
+    renderSelLive();
+    $('sim-play').textContent = running ? 'Pause' : 'Play';
+    if (repAcc++ % 4 === 0) renderReports();
+  }
+
+  // --- shift report and Pareto ---
+  let paMode = 'reason', paScope = 'shift', repAcc = 0;
+  const PA_LINES = { Breakdowns: ['Break-', 'downs'], Changeovers: ['Change-', 'overs'], Blocked: ['Blocked', ''], 'Minor stops': ['Minor', 'stops'], Rejects: ['Rejects', ''] };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, parent, text) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function niceCeil(v) { if (v <= 0) return 1; const mag = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= v) return m * mag; return 10 * mag; }
+  function paretoData() {
+    if (typeof paScope === 'number' && S.shifts[paScope]) {
+      const r = S.shifts[paScope];
+      return { items: paMode === 'reason' ? r.losses.reasons : r.losses.machines, title: 'shift ' + r.label + (r.partial ? ' (part shift)' : '') };
+    }
+    if (paScope === 'all') { const L = lossesOf(S.presses); return { items: paMode === 'reason' ? L.reasons : L.machines, title: 'all shifts since reset, including warm-up' }; }
+    if (!S.shiftCur) return { items: [], title: 'this shift' };
+    const L = lossesOf(deltaOf(S.shiftCur.snap));
+    return { items: paMode === 'reason' ? L.reasons : L.machines, title: 'shift ' + S.shiftCur.label + ' so far' };
+  }
+  function renderPareto() {
+    const { items, title } = paretoData();
+    const data = items.filter(d => d.v >= 0.5).sort((a, b) => b.v - a.v);
+    const box = $('pareto'); box.replaceChildren();
+    const total = data.reduce((a, d) => a + d.v, 0);
+    if (!data.length) { $('pareto-note').textContent = 'No lost time recorded yet in ' + title + '.'; return; }
+    const W = 300, H = 192, x0 = 34, x1 = 268, y0 = 12, y1 = 148, ymax = niceCeil(data[0].v);
+    const Y = v => y1 - (v / ymax) * (y1 - y0), bw = (x1 - x0) / data.length;
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Pareto of lost press minutes, ' + title }, box);
+    [0, 0.5, 1].forEach(f => {
+      const y = Y(ymax * f);
+      sv('line', { x1: x0, x2: x1, y1: y, y2: y, class: 'pa-grid' }, svg);
+      sv('text', { x: x0 - 4, y: y + 3, 'text-anchor': 'end', class: 'pa-ax' }, svg, String(Math.round(ymax * f)));
+      sv('text', { x: x1 + 4, y: y + 3, class: 'pa-ax' }, svg, Math.round(f * 100) + '%');
+    });
+    sv('text', { x: x0 - 4, y: y0 - 4, 'text-anchor': 'end', class: 'pa-ax' }, svg, 'min');
+    const yr = y1 - 0.8 * (y1 - y0);
+    sv('line', { x1: x0, x2: x1, y1: yr, y2: yr, class: 'pa-ref' }, svg);
+    let cum = 0; const pts = [];
+    data.forEach((d, i) => {
+      const cx = x0 + bw * (i + 0.5), w = Math.min(34, bw * 0.64);
+      const r = sv('rect', { x: cx - w / 2, y: Y(d.v), width: w, height: Math.max(0.5, y1 - Y(d.v)), rx: 2, class: 'pa-bar' }, svg);
+      sv('title', {}, r, d.label + ': ' + Math.round(d.v) + ' min');
+      sv('text', { x: cx, y: Y(d.v) - 3, 'text-anchor': 'middle', class: 'pa-val' }, svg, String(Math.round(d.v)));
+      const lines = PA_LINES[d.label] || [d.label, ''];
+      sv('text', { x: cx, y: y1 + 13, 'text-anchor': 'middle', class: 'pa-lab' }, svg, lines[0]);
+      if (lines[1]) sv('text', { x: cx, y: y1 + 25, 'text-anchor': 'middle', class: 'pa-lab' }, svg, lines[1]);
+      cum += d.v; pts.push([cx, y1 - (cum / total) * (y1 - y0)]);
+    });
+    sv('polyline', { points: pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '), class: 'pa-line' }, svg);
+    pts.forEach(p => sv('circle', { cx: p[0], cy: p[1], r: 2.8, class: 'pa-dot' }, svg));
+    // the "vital few": the biggest losses that together make up 80% of the lost time
+    let acc = 0; const few = [];
+    for (const d of data) { few.push(d.label); acc += d.v; if (acc / total >= 0.8) break; }
+    const names = few.map(n => paMode === 'reason' ? n.toLowerCase() : n);
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0];
+    $('pareto-note').textContent = fmt(total) + ' lost press minutes in ' + title + '. ' + list.charAt(0).toUpperCase() + list.slice(1) + ' make up ' + pct(acc / total) + ' of them.';
+  }
+  function renderShifts() {
+    const tb = $('shift-tbl').tBodies[0]; tb.replaceChildren();
+    const rows = [];
+    if (S.shiftCur) rows.push({ r: shiftSummary(S.shiftCur), scope: 'shift', tag: ' · now' });
+    S.shifts.forEach((r, i) => rows.push({ r, scope: i, tag: r.partial ? ' · part' : '' }));
+    rows.forEach(({ r, scope, tag }) => {
+      const tr = document.createElement('tr'); if (scope === paScope) tr.className = 'on';
+      [r.label + tag, pct(r.o.O, 1), pct(r.o.A), pct(r.o.P), pct(r.o.Q), fmt(r.sets)].forEach((v, j) => {
+        const td = document.createElement('td'); td.textContent = v; if (j) td.className = 'n'; if (j === 1) td.style.fontWeight = '600'; tr.appendChild(td);
+      });
+      tr.addEventListener('click', () => { paScope = scope; setPaButtons(); renderReports(); });
+      tb.appendChild(tr);
+    });
+  }
+  function setPaButtons() {
+    $('pa-reason').setAttribute('aria-pressed', String(paMode === 'reason')); $('pa-machine').setAttribute('aria-pressed', String(paMode === 'machine'));
+    $('pa-shift').setAttribute('aria-pressed', String(paScope === 'shift')); $('pa-all').setAttribute('aria-pressed', String(paScope === 'all'));
+  }
+  // OEE per shift, oldest to newest, the shift in progress drawn as an open point.
+  // Dashed line: the plan's 80% OEE assumption. Clicking a point selects that shift for the Pareto.
+  let trendAPQ = false;
+  const TARGET = 0.8;
+  function renderTrend() {
+    const pts = S.shifts.slice().reverse().map((r, i) => ({ r, scope: S.shifts.length - 1 - i }));
+    if (S.shiftCur) pts.push({ r: shiftSummary(S.shiftCur), scope: 'shift', now: true });
+    const box = $('trend'); box.replaceChildren();
+    if (!pts.length) { $('trend-note').textContent = 'No shift data yet.'; return; }
+    const keys = trendAPQ ? ['O', 'A', 'P', 'Q'] : ['O'];
+    let lo = TARGET;
+    pts.forEach(p => keys.forEach(k => { lo = Math.min(lo, p.r.o[k]); }));
+    lo = Math.max(0, Math.floor((lo - 0.03) * 20) / 20);
+    const W = 300, H = 168, x0 = 32, x1 = 286, y0 = 12, y1 = 128;
+    const X = i => pts.length === 1 ? (x0 + x1) / 2 : x0 + (i / (pts.length - 1)) * (x1 - x0);
+    const Y = v => y1 - ((v - lo) / (1 - lo)) * (y1 - y0);
+    const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Press OEE by shift' }, box);
+    const ticks = []; for (let v = lo; v <= 1.0001; v += (1 - lo) > 0.25 ? 0.1 : 0.05) ticks.push(v);
+    ticks.forEach(v => {
+      sv('line', { x1: x0, x2: x1, y1: Y(v), y2: Y(v), class: 'pa-grid' }, svg);
+      sv('text', { x: x0 - 4, y: Y(v) + 3, 'text-anchor': 'end', class: 'pa-ax' }, svg, Math.round(v * 100) + '%');
+    });
+    sv('line', { x1: x0, x2: x1, y1: Y(TARGET), y2: Y(TARGET), class: 'pa-ref' }, svg);
+    sv('text', { x: x1, y: Y(TARGET) - 3, 'text-anchor': 'end', class: 'pa-ax' }, svg, 'plan 80%');
+    const line = k => pts.map((p, i) => X(i).toFixed(1) + ',' + Y(p.r.o[k]).toFixed(1)).join(' ');
+    if (!trendAPQ && pts.length > 1) sv('polygon', { points: X(0) + ',' + y1 + ' ' + line('O') + ' ' + X(pts.length - 1) + ',' + y1, class: 'tr-area' }, svg);
+    if (trendAPQ) [['A', 'tr-a'], ['P', 'tr-p'], ['Q', 'tr-q']].forEach(([k, c]) => sv('polyline', { points: line(k), class: c }, svg));
+    sv('polyline', { points: line('O'), class: 'tr-oee' }, svg);
+    const every = Math.ceil(pts.length / 6);
+    pts.forEach((p, i) => {
+      const x = X(i), y = Y(p.r.o.O);
+      if (p.scope === paScope) sv('line', { x1: x, x2: x, y1: y0, y2: y1, class: 'tr-sel' }, svg);
+      sv('circle', { cx: x, cy: y, r: 3.4, class: p.now ? 'tr-now' : 'tr-dot' }, svg);
+      const tip = p.r.label + (p.now ? ' (in progress)' : '') + ': OEE ' + pct(p.r.o.O, 1) + ' · A ' + pct(p.r.o.A) + ' · P ' + pct(p.r.o.P) + ' · Q ' + pct(p.r.o.Q);
+      if (pts.length <= 6 || i === pts.length - 1 || (pts.length - 1 - i) % every === 0) {
+        sv('text', { x, y: y - 7, 'text-anchor': 'middle', class: 'pa-val' }, svg, (p.r.o.O * 100).toFixed(0));
+        sv('text', { x, y: y1 + 13, 'text-anchor': 'middle', class: 'pa-lab' }, svg, p.r.label);
+        if (p.now) sv('text', { x, y: y1 + 25, 'text-anchor': 'middle', class: 'pa-ax' }, svg, 'now');
+      }
+      const hit = sv('rect', { x: x - 10, y: y0, width: 20, height: y1 - y0, class: 'tr-hit' }, svg);
+      sv('title', {}, hit, tip);
+      hit.addEventListener('click', () => { paScope = p.scope; setPaButtons(); renderReports(); });
+    });
+    const lg = $('trend-legend'); lg.replaceChildren();
+    const item = (cls, style, txt) => { const s = document.createElement('span'); const i = document.createElement('i'); i.className = cls; if (style) i.style.borderTopColor = style; s.append(i, document.createTextNode(txt)); lg.appendChild(s); };
+    item('lg-line', '', 'OEE');
+    if (trendAPQ) { item('lg-line', 'var(--good)', 'Availability'); item('lg-line', 'var(--warn)', 'Performance'); item('lg-line', 'var(--idle)', 'Quality'); }
+    item('lg-ref', '', 'Plan 80%');
+    const perShift = {};
+    (S.marks || []).forEach(m => {
+      let idx = -1; pts.forEach((p, i) => { if (p.r.label === m.label) idx = i; });
+      if (idx < 0) return;
+      const k = perShift[idx] = (perShift[idx] || 0) + 1, x = X(idx) - 6;
+      if (k === 1) sv('line', { x1: x, x2: x, y1: y0, y2: y1, class: 'tr-mark' }, svg);
+      sv('text', { x: x - 3, y: y0 + 8 + (k - 1) * 11, 'text-anchor': 'end', class: 'tr-mark-t' }, svg, m.text);
+    });
+    if ((S.marks || []).length) item('lg-ref', 'var(--good)', 'Changes applied');
+    const done = pts.filter(p => !p.now && !p.r.partial);
+    if (done.length) {
+      const best = done.reduce((a, b) => b.r.o.O > a.r.o.O ? b : a), worst = done.reduce((a, b) => b.r.o.O < a.r.o.O ? b : a);
+      const avg = done.reduce((a, p) => a + p.r.o.O, 0) / done.length;
+      $('trend-note').textContent = 'Completed shifts average ' + pct(avg, 1) + '. Best ' + best.r.label + ' at ' + pct(best.r.o.O, 1) + ', lowest ' + worst.r.label + ' at ' + pct(worst.r.o.O, 1) + '. Click a point to see that shift\'s losses in the Pareto.';
+    } else $('trend-note').textContent = 'The first shift is still in progress.';
+  }
+  $('tr-oee').addEventListener('click', () => { trendAPQ = false; $('tr-oee').setAttribute('aria-pressed', 'true'); $('tr-apq').setAttribute('aria-pressed', 'false'); renderTrend(); });
+  $('tr-apq').addEventListener('click', () => { trendAPQ = true; $('tr-apq').setAttribute('aria-pressed', 'true'); $('tr-oee').setAttribute('aria-pressed', 'false'); renderTrend(); });
+  function renderReports() { renderShifts(); renderTrend(); renderPareto(); }
+  $('pa-reason').addEventListener('click', () => { paMode = 'reason'; setPaButtons(); renderPareto(); });
+  $('pa-machine').addEventListener('click', () => { paMode = 'machine'; setPaButtons(); renderPareto(); });
+  $('pa-shift').addEventListener('click', () => { paScope = 'shift'; setPaButtons(); renderReports(); });
+  $('pa-all').addEventListener('click', () => { paScope = 'all'; setPaButtons(); renderReports(); });
+
+  // --- AI CEO walk-through ---
+  // Route through every area in plant coordinates; entries with a third value are inspection stops.
+  // It keeps to walkways, crosses the AGV loop only away from the lanes, and stays out of racking aisles.
+  const CEO_ROUTE = [
+    [55, 57.2], [55, 41.5], [24.6, 41.5], [23.5, 41.5], [23.5, 63], [21.5, 63, 'goods'],
+    [23.5, 63], [23.5, 11], [19, 8.6, 'blend'],
+    [23.5, 11], [23.5, 15.2], [27, 15.2], [40.4, 15.2], [40.4, 7.8, 'base'],
+    [40.4, 15.2], [63, 15.2], [63, 17.3, 'lid'],
+    [63, 15.2], [80, 15.2, 'agv'],
+    [87.6, 14.4], [87.6, 7.5, 'asm'],
+    [87.6, 14.6], [85.6, 18.8, 'qc'],
+    [95, 18.4], [101.5, 17.2], [106.5, 17.2], [106.5, 19.4, 'hold'],
+    [106.5, 26.2], [112.75, 26.4, 'wh'],
+    [123.6, 26.4], [123.6, 68.5, 'dispatch'],
+    [123.6, 70.4], [86, 70.4], [84.5, 63.5], [56, 63.5], [55, 57.2], [55, 41.5], [68.5, 41.5], [68.6, 33, 'shop'],
+    [68.5, 41.5], [55, 41.5], [55, 57.2], [64, 58, 'office']
+  ];
+  const STOP_NAME = { goods: 'Goods-in', blend: 'Conveying and blending', base: 'Base presses', lid: 'Lid presses', agv: 'AGV loop', asm: 'Assembly lines',
+    qc: 'QC lab', hold: 'Release hold', wh: 'Warehouse', dispatch: 'Dispatch', shop: 'Mould shop', office: 'Plant summary' };
+  const CEO_SPEED = 4.0, CEO_DWELL = 5;
+  const ceo = { active: false, i: 0, wait: 0, finds: [], box: null };
+  const lossOf = (p, k) => { const ip = p.d.ideal / p.d.cav; return { Breakdowns: p.downT, Changeovers: p.coT, Blocked: p.blkT, 'Minor stops': Math.max(0, p.runT - p.total * ip), Rejects: (p.total - p.good) * ip }[k]; };
+  const mins = s => Math.round(s / 60);
+  function inspect(key) {
+    const o = oeeOf(S.presses), L = lossesOf(S.presses), busy = k => (S.t ? S.fl[k].busy / S.t : 0), shiftsRun = Math.max(1, S.t / 28800);
+    if (key === 'goods') {
+      const a = busy(3), b = busy(4), low = a < 0.15 && b < 0.15;
+      if (PAR.cbMerge) return { sev: 'good', target: cbG[0], text: 'Forklift 1 now handles both goods-in jobs and is busy ' + pct(a) + ' of the time, so Forklift 2 is free for other work.' };
+      return { sev: low ? 'idea' : 'good', target: cbG[1], text: low
+        ? 'Forklifts 1 and 2 are busy only ' + pct(a) + ' and ' + pct(b) + ' of the time. One truck could cover both goods-in jobs and free the other for dispatch.'
+        : 'Goods-in forklifts are busy ' + pct(a) + ' and ' + pct(b) + '; deliveries are unloaded on time.' };
+    }
+    if (key === 'blend') return { sev: 'idea', target: null, text: S.octa + ' octabins tipped since reset, and PP and LDPE run undried, which saves dryer energy. Level sensors on the three day bins would start refills automatically.' };
+    if (key === 'base' || key === 'lid') {
+      const list = S.presses.filter(p => p.d.base === (key === 'base'));
+      const worst = list.reduce((a, b) => oeeOf([b]).O < oeeOf([a]).O ? b : a), w = oeeOf([worst]);
+      const top = ['Breakdowns', 'Changeovers', 'Blocked', 'Minor stops', 'Rejects'].reduce((a, b) => lossOf(worst, b) > lossOf(worst, a) ? b : a);
+      const advice = { Breakdowns: 'Start preventive maintenance on its mould and robot.', Changeovers: 'Make it the first press for quick mould change (SMED).',
+        Blocked: key === 'base' ? 'It waits for AGVs to clear its tote station.' : 'The lid buffer is full, so lids are outrunning assembly.',
+        'Minor stops': key === 'base' ? 'Check the labelling robot timing and label pick-up.' : 'Check the two-shot transfer and take-out robot timing.',
+        Rejects: 'Check cavity balance and label placement.' }[top];
+      return { sev: w.O < 0.8 ? 'act' : w.O < 0.85 ? 'watch' : 'good', target: pressG[S.presses.indexOf(worst)],
+        text: 'Lowest ' + (key === 'base' ? 'base' : 'lid') + ' press is ' + worst.d.name + ' at ' + pct(w.O, 1) + ' OEE (A ' + pct(w.A) + ', P ' + pct(w.P) + ', Q ' + pct(w.Q) + '). Its biggest loss is ' + top.toLowerCase() + ', ' + mins(lossOf(worst, top)) + ' min. ' + advice };
+    }
+    if (key === 'agv') {
+      const blk = S.presses.filter(p => p.d.base).reduce((a, p) => a + p.blkT, 0), inSvc = S.agv.slice(0, PAR.agvN), ub = inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / Math.max(1, S.t);
+      if (mins(blk) > 20) return { sev: 'act', target: agvs[0].g, text: 'Base presses have waited ' + mins(blk) + ' min for an AGV since reset, with ' + PAR.agvN + ' in service. Adding one AGV would remove most of that wait.' };
+      return { sev: ub > 0.85 ? 'watch' : 'good', target: agvs[0].g, text: 'AGVs are busy ' + pct(ub) + ' of the time and base presses have waited only ' + mins(blk) + ' min for them. The loop keeps up.' };
+    }
+    if (key === 'asm') {
+      const run = S.lines.reduce((a, l) => a + l.runT, 0), plan = S.lines.reduce((a, l) => a + l.runT + l.downT + l.stT + l.blkT, 0);
+      const sb = mins(S.stBase), sl = mins(S.stLid), worstI = S.lines.reduce((bi, l, i, arr) => l.runT < arr[bi].runT ? i : bi, 0);
+      const short = sb > sl * 1.5 && sb > 30 ? 'Bases are the short supply: raise base press output or the AGV tote buffer.' : sl > sb * 1.5 && sl > 30 ? 'Lids are the short supply: lid press losses reach assembly.' : 'Base and lid supply are balanced.';
+      return { sev: sb + sl > 120 ? 'watch' : 'good', target: lineG[worstI].pal,
+        text: 'Assembly lines run ' + pct(plan ? run / plan : 0) + ' of the time. They waited ' + fmt(sb) + ' min for bases and ' + fmt(sl) + ' min for lids. ' + short };
+    }
+    if (key === 'qc') {
+      const q = L.reasons.find(r => r.label === 'Rejects').v;
+      return { sev: PAR.rej >= 2 ? 'act' : PAR.rej >= 1 ? 'watch' : 'good', target: null,
+        text: 'Rejects run at ' + PAR.rej + '%: ' + fmt(S.scrap) + ' parts and ' + fmt(q) + ' press-minutes since reset. Statistical process control on cavity weights and label position could halve them.' };
+    }
+    if (key === 'hold') {
+      if (PAR.holdH <= 1) return { sev: 'good', target: null, text: S.hold.length + ' pallets wait in the ' + PAR.holdH + '-hour release hold (36 places). Positive release on in-line vision results keeps the hold small.' };
+      return { sev: 'idea', target: null, text: S.hold.length + ' pallets wait in the ' + PAR.holdH + '-hour release hold (36 places). Releasing on in-line vision results after 1 hour would free about ' + Math.round(S.hold.length * (1 - 1 / PAR.holdH)) + ' places and cut lead time by ' + (PAR.holdH - 1) + ' hours.' };
+    }
+    if (key === 'wh') {
+      const occ = S.wh / WH_CAP, perDay = (S.wh - 900) / (S.t / 86400);
+      return { sev: occ > 0.85 || occ < 0.2 ? 'watch' : 'good', target: null,
+        text: 'The racking holds ' + fmt(S.wh) + ' pallets (' + pct(occ) + ' full), ' + (perDay >= 0 ? 'rising' : 'falling') + ' by about ' + fmt(Math.abs(perDay)) + ' a day. Reach truck 2 is busy ' + pct(busy(1)) + '.' };
+    }
+    if (key === 'dispatch') {
+      const madePerDay = S.sets / PALLET / (S.t / 86400), shipPerDay = Math.round(TRUCK * 24 / PAR.truckH);
+      return { sev: madePerDay > shipPerDay * 1.05 ? 'act' : 'good', target: reachG[2],
+        text: S.trucks + ' trucks have left with ' + fmt(S.shipped) + ' pallets. The plant packs about ' + fmt(madePerDay) + ' pallets a day against ' + shipPerDay + ' a day of truck capacity. ' + (madePerDay > shipPerDay * 1.05 ? 'Add a truck every 12 hours.' : 'Truck capacity is enough.') };
+    }
+    if (key === 'shop') {
+      const co = L.reasons.find(r => r.label === 'Changeovers').v, perShift = co / shiftsRun, gain = perShift / 2 * 15 * 0.98;
+      const rank = L.reasons.slice().sort((a, b) => b.v - a.v).findIndex(r => r.label === 'Changeovers');
+      return { sev: rank <= 1 ? 'act' : 'watch', target: null,
+        text: 'Changeovers have cost ' + fmt(co) + ' press-minutes (' + S.coCount + ' changes of ' + PAR.coLen + ' min). Halving each change with quick mould change would add about ' + fmt(gain) + ' sets a shift.' };
+    }
+    const top = L.reasons.slice().sort((a, b) => b.v - a.v)[0], tot = L.reasons.reduce((a, r) => a + r.v, 0), act = ceo.finds.filter(f => f.sev === 'act').length;
+    return { sev: o.O >= 0.8 ? 'good' : 'watch', target: null,
+      text: 'Press OEE is ' + pct(o.O, 1) + ' against the plan\'s 80%. The biggest loss is ' + top.label.toLowerCase() + ' (' + pct(top.v / tot) + ' of lost time). ' + ceo.finds.length + ' findings so far, ' + act + ' to act on.' };
+  }
+  const SEV_TXT = { act: 'Act', watch: 'Watch', good: 'Good', idea: 'Idea' };
+  function renderFinds() {
+    const ol = $('ceo-finds'); ol.replaceChildren();
+    ceo.finds.forEach((f, idx) => {
+      const li = document.createElement('li'); li.className = 'find'; li.tabIndex = 0;
+      const hd = document.createElement('div'); hd.className = 'hd';
+      const sv2 = document.createElement('span'); sv2.className = 'sev sev-' + f.sev; sv2.textContent = SEV_TXT[f.sev];
+      const nm = document.createElement('span'); nm.textContent = f.area;
+      const n = document.createElement('span'); n.className = 'num'; n.textContent = (idx + 1) + ' of 12';
+      hd.append(sv2, nm, n);
+      const p = document.createElement('p'); p.textContent = f.text;
+      li.append(hd, p);
+      const go = () => { fly([f.pos[0] - 63 + 10, 16, f.pos[1] - 36 + 14], [f.pos[0] - 63, 0, f.pos[1] - 36]); setViewPressed(null); if (f.target) select(f.target); };
+      li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      ol.appendChild(li);
+    });
+  }
+  function say(text) {
+    ceoMsg.textContent = text; ceoMsg.hidden = !text; ceoTag.position.y = text ? 3.4 : 2.3;
+  }
+  function highlight(target) {
+    if (ceo.box) { scene.remove(ceo.box); ceo.box = null; }
+    if (target) { ceo.box = new THREE.BoxHelper(target, 0x38c6f4); scene.add(ceo.box); }
+  }
+  function nextStopName() { for (let k = ceo.i; k < CEO_ROUTE.length; k++) if (CEO_ROUTE[k][2]) return STOP_NAME[CEO_ROUTE[k][2]]; return ''; }
+  function startTour() {
+    ceo.active = true; ceo.i = 0; ceo.wait = 0; ceo.finds = []; renderFinds(); say(''); highlight(null);
+    ceoG.position.set(CEO_HOME[0], 0, CEO_HOME[1]);
+    $('ceo-go').textContent = 'Stop walk-through';
+    $('ceo-status').textContent = 'Walking to ' + nextStopName() + '…';
+  }
+  function endTour(done) {
+    ceo.active = false; highlight(null); say(done ? 'Walk-through done. Ask Claude for a plan.' : '');
+    $('ceo-go').textContent = 'Start walk-through';
+    const act = ceo.finds.filter(f => f.sev === 'act').length, watch = ceo.finds.filter(f => f.sev === 'watch').length;
+    $('ceo-status').textContent = done ? 'Walk-through complete: ' + ceo.finds.length + ' findings, ' + act + ' to act on and ' + watch + ' to watch. Click a finding to see it in the model.' : 'Walk-through stopped.';
+  }
+  $('ceo-go').addEventListener('click', () => { if (ceo.active) endTour(false); else startTour(); });
+  function stepCeo(dt) {
+    const g = ceoG;
+    const pose2 = (moving, d) => { ceoAv.phase += d * 9 * moving; const a = moving ? Math.sin(ceoAv.phase) * 0.6 : 0; ceoAv.legs[0].rotation.x = a; ceoAv.legs[1].rotation.x = -a; ceoAv.arms[0].rotation.x = -a * 0.8; ceoAv.arms[1].rotation.x = a * 0.8; };
+    CM.ring.emissiveIntensity = 0.6 + 0.4 * Math.sin(performance.now() / 300);
+    if (!ceo.active) { pose2(0, dt); return; }
+    if (ceo.wait > 0) {
+      ceo.wait -= dt; pose2(0, dt);
+      if (ceo.wait <= 0) { if (ceo.i >= CEO_ROUTE.length) { endTour(true); return; } say(''); highlight(null); $('ceo-status').textContent = 'Walking to ' + nextStopName() + '…'; }
+      return;
+    }
+    const wp = CEO_ROUTE[ceo.i], dx = wp[0] - g.position.x, dz = wp[1] - g.position.z, d = Math.hypot(dx, dz), stepLen = CEO_SPEED * dt;
+    if (d > stepLen) { g.position.x += dx / d * stepLen; g.position.z += dz / d * stepLen; g.rotation.y = Math.atan2(dx, dz); pose2(1, dt); }
+    else {
+      g.position.x = wp[0]; g.position.z = wp[1]; ceo.i++;
+      if (wp[2]) {
+        const f = inspect(wp[2]); f.area = STOP_NAME[wp[2]]; f.pos = [wp[0], wp[1]];
+        ceo.finds.push(f); renderFinds(); highlight(f.target); say(f.text); ceo.wait = CEO_DWELL + f.text.length / 45;
+        $('ceo-status').textContent = 'Stop ' + ceo.finds.length + ' of 12: ' + f.area + '.';
+      }
+    }
+    if ($('ceo-follow').checked && !tween) {
+      const tx = g.position.x - 63, tz = g.position.z - 36, k = Math.min(1, dt * 2.5);
+      const ddx = (tx - controls.target.x) * k, ddz = (tz - controls.target.z) * k;
+      controls.target.x += ddx; controls.target.z += ddz; camera.position.x += ddx; camera.position.z += ddz;
+    }
+  }
+
+  // --- Planner area check ---
+  // The planner walks the same route as the AI CEO and scores each area 0-100 against a target:
+  // 80+ good, 60-79 watch, under 60 act. Scores are read from the live simulation at the moment of the visit.
+  const PL_KEY = { goods: 'incoming', blend: 'blend', base: 'moulding', agv: 'agv', asm: 'assembly', qc: 'qc', hold: 'hold', wh: 'warehouse', dispatch: 'dispatch', shop: 'shop', office: 'summary' };
+  const PL_ROUTE = CEO_ROUTE.map(w => (w[2] && PL_KEY[w[2]]) ? [w[0], w[1], PL_KEY[w[2]]] : [w[0], w[1]]);
+  const PL_NAME = { incoming: 'Incoming store', blend: 'Conveying and blending', moulding: 'Moulding hall', agv: 'AGV loop', assembly: 'Assembly lines',
+    qc: 'QC lab', hold: 'Release hold', warehouse: 'Warehouse', dispatch: 'Dispatch', shop: 'Mould shop and changeovers' };
+  const PL_AREAS = Object.keys(PL_NAME);
+  const PL_RECT = { incoming: [0, 12, 24, 60], blend: [0, 0, 24, 12], moulding: [24, 0, 60, 26], agv: [26, 8.4, 60.2, 5.2], assembly: [84, 0, 42, 16.43],
+    qc: [84, 16.43, 18, 8], hold: [102, 16.43, 24, 8], warehouse: [84, 24.43, 42, 35], dispatch: [84, 59.43, 42, 12.57], shop: [38, 26, 32, 14] };
+  const SEV_COL = { good: 0x2fb35a, watch: 0xf0a020, act: 0xe0413a };
+  const sevOf = s => (s >= 80 ? 'good' : s >= 60 ? 'watch' : 'act');
+  const lerpScore = (v, bad, good) => Math.round(40 + 60 * Math.max(0, Math.min(1, (v - bad) / (good - bad))));
+  const heat = {};
+  PL_AREAS.forEach(k => {
+    const r = PL_RECT[k], m = new THREE.MeshBasicMaterial({ color: SEV_COL.good, transparent: true, opacity: 0.32, depthWrite: false });
+    const mesh = new THREE.Mesh(GB, m); mesh.scale.set(r[2], 0.02, r[3]); mesh.position.set(r[0] + r[2] / 2, k === 'agv' ? 0.12 : 0.08, r[1] + r[3] / 2); mesh.visible = false; world.add(mesh);
+    const el = document.createElement('div'); el.className = 'pl-badge is-off';
+    const lab = new THREE.CSS2DObject(el);
+    lab.position.set(r[0] + r[2] / 2 + (k === 'agv' ? 14 : 0), 4.2, r[1] + r[3] / 2 + (k === 'moulding' ? -7 : 0)); world.add(lab);
+    heat[k] = { m, mesh, el };
+  });
+  // Measurement window: the planner scores the period since the last change was applied to the live
+  // simulation (or since reset), so a check run after applying improvements shows their effect.
+  function takeMeasure() {
+    return { t: S.t, p: S.presses.map(p => ({ runT: p.runT, downT: p.downT, coT: p.coT, blkT: p.blkT, total: p.total, good: p.good })),
+      l: S.lines.map(l => ({ runT: l.runT, downT: l.downT, stT: l.stT, blkT: l.blkT, sbT: l.sbT || 0 })), fl: S.fl.map(f => f.busy), agv: S.agv.map(a => a.busy),
+      octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets };
+  }
+  function mview() {
+    const m = S.measure;
+    if (!m) return { t: S.t, presses: S.presses, lines: S.lines, fl: S.fl, agv: S.agv, octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets, since: null };
+    return { t: S.t - m.t, since: m.t,
+      presses: S.presses.map((p, i) => { const q = m.p[i]; return { d: p.d, runT: p.runT - q.runT, downT: p.downT - q.downT, coT: p.coT - q.coT, blkT: p.blkT - q.blkT, total: p.total - q.total, good: p.good - q.good }; }),
+      lines: S.lines.map((l, i) => { const q = m.l[i]; return { runT: l.runT - q.runT, downT: l.downT - q.downT, stT: l.stT - q.stT, blkT: l.blkT - q.blkT, sbT: (l.sbT || 0) - q.sbT }; }),
+      fl: S.fl.map((f, i) => ({ busy: f.busy - m.fl[i] })), agv: S.agv.map((a, i) => ({ busy: a.busy - m.agv[i] })),
+      octa: S.octa - m.octa, stBase: S.stBase - m.stBase, stLid: S.stLid - m.stLid, scrap: S.scrap - m.scrap, sets: S.sets - m.sets };
+  }
+  function scoreArea(k) {
+    const V = mview(), T = Math.max(V.t, 3600);
+    const o = oeeOf(V.presses), L = lossesOf(V.presses), busy = i => V.fl[i].busy / T, shifts = T / 28800;
+    if (k === 'incoming') {
+      const low = Math.max(busy(3), busy(4)) < 0.1 && !PAR.cbMerge, s = low ? 70 : 90;
+      return { s, metric: 'Forklifts busy ' + pct(busy(3)) + ' and ' + pct(busy(4)), advice: low
+        ? 'Both goods-in forklifts are under 10% busy. Run goods-in with one truck, and check whether 1,440 m² of store is needed while most resin arrives by silo.'
+        : 'Goods-in keeps up with deliveries with spare forklift time.' };
+    }
+    if (k === 'blend') return { s: 88, metric: V.octa + ' octabins tipped', advice: 'Runs without problems. Day bins are refilled by hand; level sensors would automate it.' };
+    if (k === 'moulding') {
+      const top = L.reasons.slice().sort((a, b) => b.v - a.v)[0];
+      return { s: lerpScore(o.O, 0.70, 0.88), metric: 'Press OEE ' + pct(o.O, 1) + ', target 85%', advice: 'Press OEE is ' + pct(o.O, 1) + '. The biggest loss is ' + top.label.toLowerCase() + ', ' + fmt(top.v / shifts) + ' press-minutes a shift. Preventive maintenance, quick mould change and robot timing close most of the gap.' };
+    }
+    if (k === 'agv') {
+      const inSvc = V.agv.slice(0, PAR.agvN), ub = inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / T;
+      const blk = V.presses.filter(p => p.d.base).reduce((a, p) => a + p.blkT, 0) / 60 / shifts;
+      return { s: Math.min(lerpScore(-ub, -1, -0.7), lerpScore(-blk, -30, 0)), metric: 'AGVs busy ' + pct(ub) + ', presses wait ' + fmt(blk) + ' min a shift',
+        advice: ub > 0.8 ? 'AGVs are busy over 80% of the time, so one AGV breakdown would block the base presses. A third AGV gives the loop spare capacity.' : 'The AGV loop has spare capacity.' };
+    }
+    if (k === 'assembly') {
+      const run = V.lines.reduce((a, l) => a + l.runT, 0), plan = V.lines.reduce((a, l) => a + l.runT + l.downT + l.stT + l.blkT, 0), sh = plan ? run / plan : 0;
+      const sb4 = (V.lines[3].sbT || 0) / T, stB = V.stBase, stL = V.stLid;
+      return { s: lerpScore(sh, 0.5, 0.9), metric: 'Lines running ' + pct(sh) + ' of the time' + (PAR.flexLine ? ', line 4 on standby ' + pct(sb4) : ''),
+        advice: PAR.flexLine
+          ? 'Line 4 runs as a flex line and stands by ' + pct(sb4) + ' of the time, so its crew can help elsewhere. Lines wait ' + fmt(stB / 60 / shifts) + ' min a shift for bases and ' + fmt(stL / 60 / shifts) + ' for lids.'
+          : 'Four lines can pack 6,800 sets an hour, but the presses supply about ' + fmt(rate()) + '. Lines wait ' + fmt(stB / 60 / shifts) + ' min a shift for bases and ' + fmt(stL / 60 / shifts) + ' for lids. Run three lines with the fourth as a flex line, or raise press output first.' };
+    }
+    if (k === 'qc') return { s: lerpScore(-PAR.rej, -4, -0.5), metric: 'Rejects ' + PAR.rej + '%', advice: 'Rejects of ' + PAR.rej + '% cost about ' + fmt(V.scrap / shifts) + ' parts a shift. SPC on cavity weights and labels would halve them.' };
+    if (k === 'hold') return { s: lerpScore(-PAR.holdH, -6, -1), metric: PAR.holdH + ' h hold, ' + S.hold.length + ' of 36 places used',
+      advice: PAR.holdH > 1 ? 'Pallets wait ' + PAR.holdH + ' h for QC release. Positive release after 1 h from in-line vision data would free most of the 192 m² hold.' : 'Positive release keeps the hold small.' };
+    if (k === 'warehouse') {
+      const occ = S.wh / WH_CAP, s = occ > 0.9 ? 50 : occ > 0.85 ? 70 : occ < 0.2 ? 75 : 92;
+      return { s, metric: pct(occ) + ' full, ' + fmt(S.wh) + ' pallets', advice: occ > 0.85 ? 'Racking is nearly full: add a truck or more racking.' : 'Racking has room; occupancy is healthy.' };
+    }
+    if (k === 'dispatch') {
+      const made = V.sets / PALLET / (T / 86400), cap = Math.round(TRUCK * 24 / PAR.truckH), ratio = cap / Math.max(1, made);
+      return { s: lerpScore(ratio, 0.9, 1.15), metric: fmt(made) + ' pallets a day made, ' + cap + ' a day of truck capacity',
+        advice: ratio < 1.05 ? 'Truck capacity barely covers output, and the improvements would raise output further. Add a truck every 12 hours.' : 'Truck capacity covers output with room to spare.' };
+    }
+    const co = L.reasons.find(r => r.label === 'Changeovers').v, tot = L.reasons.reduce((a, r) => a + r.v, 0), share = tot ? co / tot : 0;
+    // scored on changeover minutes per shift (target 60 or less across the 10 presses), not on share, so it rises when changes get quicker
+    return { s: lerpScore(-co / shifts, -280, -60), metric: fmt(co / shifts) + ' press-min a shift on changeovers (' + pct(share) + ' of lost time)',
+      advice: PAR.coLen <= 25
+        ? 'Changeovers are already quick at ' + PAR.coLen + ' min but still cost about ' + fmt(co / shifts) + ' press-minutes a shift. Next, colour-wheel scheduling (light to dark in a fixed order) would make them less frequent than every ' + PAR.coEvery + ' h.'
+        : 'Changeovers take ' + PAR.coLen + ' min and cost about ' + fmt(co / shifts) + ' press-minutes a shift. Pre-heating and staging the next mould beside the press would roughly halve that.' };
+  }
+  const plRows = {};
+  PL_AREAS.forEach(k => {
+    const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), c = document.createElement('td');
+    a.textContent = PL_NAME[k]; b.className = 'n'; tr.append(a, b, c);
+    tr.addEventListener('click', () => { const r = PL_RECT[k], cx = r[0] + r[2] / 2 - 63, cz = r[1] + r[3] / 2 - 36, d = Math.max(r[2], r[3]); fly([cx + d * 0.5, Math.max(14, d * 0.7), cz + d * 0.9], [cx, 0, cz]); setViewPressed(null); });
+    $('pl-tbl').tBodies[0].appendChild(tr); plRows[k] = { b, c };
+  });
+  function setPlRow(k, r) {
+    const row = plRows[k]; row.b.replaceChildren(); row.c.textContent = r ? r.metric : '–';
+    if (!r) { row.b.textContent = '–'; return; }
+    const s = document.createElement('span'); s.className = 'sev sev-' + sevOf(r.s); s.textContent = String(r.s); row.b.appendChild(s);
+  }
+  const pa = { active: false, i: 0, wait: 0, done: {} };
+  const plEl = document.createElement('div'); plEl.className = 'ceo-bubble pl is-off';
+  const plN = document.createElement('b'); plN.textContent = 'Planner';
+  const plM = document.createElement('span'); plM.hidden = true; plEl.append(plN, plM);
+  const plTag = new THREE.CSS2DObject(plEl); plTag.position.set(0, 2.3, 0); plannerW.g.add(plTag);
+  function plSay(t) { plM.textContent = t; plM.hidden = !t; plTag.position.y = t ? 3.4 : 2.3; }
+  function applyHeat(k) {
+    const r = pa.done[k], h = heat[k], on = $('pl-heat').checked && !!r;
+    h.mesh.visible = on; h.el.classList.toggle('is-off', !on);
+    if (r) { h.m.color.setHex(SEV_COL[sevOf(r.s)]); h.el.textContent = String(r.s); h.el.className = 'pl-badge sev-' + sevOf(r.s) + (on ? '' : ' is-off'); }
+  }
+  $('pl-heat').addEventListener('change', () => PL_AREAS.forEach(applyHeat));
+  function plNextName() { for (let k = pa.i; k < PL_ROUTE.length; k++) if (PL_ROUTE[k][2]) return PL_ROUTE[k][2] === 'summary' ? 'the offices' : PL_NAME[PL_ROUTE[k][2]]; return ''; }
+  function startPl() {
+    pa.active = true; pa.i = 0; pa.wait = 0; pa.done = {};
+    PL_AREAS.forEach(k => { setPlRow(k, null); applyHeat(k); });
+    $('pl-out').replaceChildren(); plEl.classList.remove('is-off'); plSay('');
+    $('pl-go').textContent = 'Stop area check'; $('pl-status').textContent = 'Walking to ' + plNextName() + '…';
+  }
+  function renderPlResult() {
+    const out = $('pl-out'); out.replaceChildren();
+    const ranked = PL_AREAS.filter(k => pa.done[k]).sort((a, b) => pa.done[a].s - pa.done[b].s), weak = ranked.filter(k => pa.done[k].s < 80);
+    const avg = ranked.reduce((a, k) => a + pa.done[k].s, 0) / Math.max(1, ranked.length);
+    const h = document.createElement('p'); h.className = 'headline';
+    h.textContent = weak.length ? weak.length + ' of ' + ranked.length + ' areas need improving. Plant average ' + Math.round(avg) + '/100.' : 'All ' + ranked.length + ' areas score 80 or more. Plant average ' + Math.round(avg) + '/100.';
+    out.appendChild(h);
+    const V = mview(), hrs = V.t / 3600, win = document.createElement('p'); win.className = 'note';
+    win.textContent = V.since === null
+      ? 'Scores cover the ' + fmt(hrs) + ' simulated hours since the last reset.'
+      : 'Scores cover the ' + fmt(hrs) + ' simulated hours since the last applied change.' + (hrs < 8 ? ' That is less than a shift, so let the simulation run longer for steadier scores.' : '');
+    out.appendChild(win);
+    if (!weak.length) return;
+    const ol = document.createElement('ol'); ol.className = 'pl-list';
+    weak.forEach(k => {
+      const r = pa.done[k], li = document.createElement('li');
+      const t = document.createElement('b'); t.textContent = PL_NAME[k] + ' · ' + r.s + '/100';
+      const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = (r.s < 60 ? 'Act' : 'Watch') + ' · ' + r.metric;
+      const adv = document.createElement('div'); adv.textContent = r.advice;
+      li.append(t, meta, adv); ol.appendChild(li);
+    });
+    const bar = document.createElement('div'); bar.className = 'simbar';
+    const go = document.createElement('button'); go.className = 'act'; go.type = 'button'; go.textContent = "Test the planner's recommendations";
+    go.addEventListener('click', testPlanner); bar.appendChild(go);
+    const note = document.createElement('p'); note.className = 'note';
+    note.textContent = 'Ticks the changes for these areas, plus the AGV loop, dispatch and warehouse if they score under 90, because the other changes raise output. Then it runs the one-week comparison.';
+    out.append(ol, bar, note);
+  }
+  function endPl(done) {
+    pa.active = false; $('pl-go').textContent = 'Start area check';
+    if (done) {
+      renderPlResult();
+      const weak = PL_AREAS.filter(k => pa.done[k] && pa.done[k].s < 80).sort((a, b) => pa.done[a].s - pa.done[b].s);
+      $('pl-status').textContent = 'Area check complete. Areas are ranked below, weakest first; click an area in the table to see it in the model.';
+      plSay(weak.length ? 'Weakest areas: ' + weak.slice(0, 3).map(k => PL_NAME[k]).join(', ') + '.' : 'Every area scores 80 or more.');
+      setTimeout(() => { if (!pa.active) { plSay(''); plEl.classList.add('is-off'); } }, 10000);
+    } else { plSay(''); plEl.classList.add('is-off'); $('pl-status').textContent = 'Area check stopped.'; }
+  }
+  $('pl-go').addEventListener('click', () => { if (pa.active) endPl(false); else startPl(); });
+  function stepPlanner(dt) {
+    if (!pa.active) return;
+    const w = plannerW, g = w.g;
+    if (pa.wait > 0) {
+      pa.wait -= dt; pose(w, 0, dt);
+      if (pa.wait <= 0) { if (pa.i >= PL_ROUTE.length) { endPl(true); return; } plSay(''); $('pl-status').textContent = 'Walking to ' + plNextName() + '…'; }
+      return;
+    }
+    const wp = PL_ROUTE[pa.i], dx = wp[0] - g.position.x, dz = wp[1] - g.position.z, d = Math.hypot(dx, dz), stepLen = 3.6 * dt;
+    if (d > stepLen) { g.position.x += dx / d * stepLen; g.position.z += dz / d * stepLen; g.rotation.y = Math.atan2(dx, dz); pose(w, 1, dt * 2.2); }
+    else {
+      g.position.x = wp[0]; g.position.z = wp[1]; pa.i++;
+      if (wp[2] === 'summary') { pa.wait = 2; }
+      else if (wp[2]) {
+        const r = scoreArea(wp[2]); pa.done[wp[2]] = r; setPlRow(wp[2], r); applyHeat(wp[2]);
+        plSay(PL_NAME[wp[2]] + ': ' + r.s + '/100. ' + r.metric + '.'); pa.wait = 4.5;
+        $('pl-status').textContent = 'Checking ' + PL_NAME[wp[2]] + ' (' + Object.keys(pa.done).length + ' of ' + PL_AREAS.length + ').';
+      }
+    }
+    if ($('ceo-follow').checked && !ceo.active && !tween) {
+      const tx = g.position.x - 63, tz = g.position.z - 36, k = Math.min(1, dt * 2.5);
+      const ddx = (tx - controls.target.x) * k, ddz = (tz - controls.target.z) * k;
+      controls.target.x += ddx; controls.target.z += ddz; camera.position.x += ddx; camera.position.z += ddz;
+    }
+  }
+  PL_AREAS.forEach(k => setPlRow(k, null));
+
+  // --- Claude improvement plan (needs the page to run inside Claude; the viewer approves the first request) ---
+  let sampleFn = null, aiCtl = null;
+  (async () => {
+    try { sampleFn = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sampleFn = null; }
+    $('ceo-ask').hidden = !sampleFn;
+  })();
+  const r1 = v => Math.round(v * 1000) / 10;
+  function plantSnapshot() {
+    const o = oeeOf(S.presses), L = lossesOf(S.presses);
+    return {
+      sim_time: simClock(S.t, false), shift: shift(S.t), hours_simulated: Math.round(S.t / 360) / 10,
+      plan_assumption_oee_pct: 80, press_oee_pct: { oee: r1(o.O), availability: r1(o.A), performance: r1(o.P), quality: r1(o.Q) },
+      sets_per_hour_last_hour: Math.round(rate()), sets_packed: S.sets,
+      lost_press_minutes_by_loss: Object.fromEntries(L.reasons.map(r => [r.label, Math.round(r.v)])),
+      presses: S.presses.map(p => { const q = oeeOf([p]); return { press: p.d.name, type: p.d.base ? 'base, 4-cavity, IML, 15 s ideal' : 'lid, 4-cavity, two-shot, 10 s ideal', oee_pct: r1(q.O), a_pct: r1(q.A), p_pct: r1(q.P), q_pct: r1(q.Q), breakdown_min: mins(p.downT), changeover_min: mins(p.coT), blocked_min: mins(p.blkT) }; }),
+      shifts: S.shifts.slice().reverse().map(r => ({ shift: r.label + (r.partial ? ' (partial)' : ''), oee_pct: r1(r.o.O), a_pct: r1(r.o.A), p_pct: r1(r.o.P), q_pct: r1(r.o.Q), sets: r.sets })),
+      assembly_lines: S.lines.map((l, i) => { const pl = l.runT + l.downT + l.stT + l.blkT; return { line: i + 1, availability_pct: r1(pl ? l.runT / pl : 0), sets: l.sets, stop_min: mins(l.downT), starved_min: mins(l.stT), blocked_min: mins(l.blkT) }; }),
+      lines_starved_for_bases_min: mins(S.stBase), lines_starved_for_lids_min: mins(S.stLid),
+      agv: { in_service: PAR.agvN, load_bases: AGV_LOAD, speed_m_s: 1, bases_at_tote_stations: S.station.reduce((a, b) => a + b, 0), bases_waiting_at_assembly: S.baseBuf, lids_waiting_at_assembly: S.lidBuf },
+      forklifts: FLEET.map((F, k) => ({ truck: F.short, job: F.role, busy_pct: r1(S.t ? S.fl[k].busy / S.t : 0), moves: S.fl[k].moves })),
+      logistics: { pallets_on_release_hold: S.hold.length, release_hold_hours: PAR.holdH, one_goods_in_forklift: PAR.cbMerge, warehouse_pallets: S.wh, warehouse_capacity: WH_CAP, trucks_dispatched: S.trucks, pallets_shipped: S.shipped, truck_every_hours: PAR.truckH, line_4_flex: PAR.flexLine, pallets_per_truck: TRUCK, sets_per_pallet: PALLET },
+      scenario: { mtbf_h: PAR.mtbf, mttr_min: PAR.mttr, changeover_every_h: PAR.coEvery, changeover_min: PAR.coLen, cycle_speed_pct: PAR.perf, reject_pct: PAR.rej },
+      walkthrough_findings: ceo.finds.map(f => ({ area: f.area, rating: SEV_TXT[f.sev], finding: f.text })),
+      improvements_already_applied: IMPROVEMENTS.filter(im => applied.has(im.id)).map(im => im.title)
+    };
+  }
+  function buildPrompt() {
+    return 'You are the AI CEO of a mid-size plastic food-container plant: 6 base injection presses with in-mould labelling, 4 two-shot lid presses, '
+      + 'an AGV loop carrying bases to 4 assembly and packing lines, a 4-hour QC release hold, a 1,500-pallet warehouse and forklift logistics, all in a food-contact hygiene zone. '
+      + 'Below is live data from the plant\'s digital-twin simulation, plus the findings from your walk-through. '
+      + 'Work out the improvements that would raise output and OEE the most. Base every point on the numbers given, and do not invent equipment or data.\n\n'
+      + 'Reply with only JSON in this shape: {"summary": "two sentences on where the plant stands", "actions": [{"title": "short imperative", "area": "where in the plant", '
+      + '"why": "the evidence, citing the numbers", "gain": "estimated benefit, e.g. +2 OEE points or +1,500 sets per shift", "effort": "low" | "medium" | "high"}]}. '
+      + 'Give 4 to 6 actions, highest impact first.\n\nPlant data:\n' + JSON.stringify(plantSnapshot());
+  }
+  function aiMessage(text) { const out = $('ceo-ai'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); return p; }
+  function renderPlan(res) {
+    const out = $('ceo-ai'); out.replaceChildren();
+    if (!res || !Array.isArray(res.actions)) { aiMessage('The plan did not come back in the expected shape. Try again.'); return; }
+    const h = document.createElement('h3'); h.className = 'ai-h'; h.textContent = 'Improvement plan from Claude';
+    const sum = document.createElement('p'); sum.textContent = String(res.summary || '');
+    const ol = document.createElement('ol');
+    res.actions.slice(0, 8).forEach(a => {
+      const li = document.createElement('li');
+      const t = document.createElement('b'); t.textContent = String(a.title || '');
+      const meta = document.createElement('div'); meta.className = 'meta'; meta.textContent = [a.area, a.effort ? String(a.effort) + ' effort' : '', a.gain].filter(Boolean).map(String).join(' · ');
+      const why = document.createElement('div'); why.textContent = String(a.why || '');
+      li.append(t, meta, why); ol.appendChild(li);
+    });
+    out.append(h, sum, ol);
+    if (res.summary) { say(String(res.summary).slice(0, 220)); setTimeout(() => { if (!ceo.active) say(''); }, 12000); }
+  }
+  async function askAI() {
+    if (!sampleFn) return;
+    aiCtl = new AbortController();
+    const p = aiMessage('Thinking about the plant data… this can take up to a minute.');
+    $('ceo-ask').disabled = true; $('ceo-stop').hidden = false;
+    try {
+      const res = await sampleFn.json(buildPrompt(), { signal: aiCtl.signal, cache: false, onText: () => { p.textContent = 'Writing the plan…'; } });
+      renderPlan(res);
+    } catch (e) {
+      const code = e && e.code;
+      const msg = {
+        cancelled: 'Stopped.', rate_limited: 'Too many requests right now. Try again in a minute.', session_expired: 'Sign in to Claude again, then try.',
+        invalid_json: 'The plan did not come back in the expected format. Try again.', refused: 'Claude declined this request.',
+        empty_completion: 'Claude returned nothing. Try again after more of the walk-through.'
+      }[code] || (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)
+        ? 'Claude is not available for this page here, so the walk-through findings above are the full review.' : 'Something went wrong reaching Claude. Try again.');
+      aiMessage(msg);
+      if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) $('ceo-ask').hidden = true;
+    } finally { $('ceo-ask').disabled = false; $('ceo-stop').hidden = true; }
+  }
+  $('ceo-ask').addEventListener('click', askAI);
+  $('ceo-stop').addEventListener('click', () => { if (aiCtl) aiCtl.abort(); });
+
+  // --- 3D sync ---
+  let craneX = 34;
+  function syncScene(dt) {
+    stepCeo(dt);
+    S.presses.forEach((p, i) => { const c = LAMP[p.state]; pressLamps[i].color.setHex(c); pressLamps[i].emissive.setHex(c); });
+    S.lines.forEach((L, i) => { const c = LAMP[L.state]; lineLamps[i].color.setHex(c); lineLamps[i].emissive.setHex(c); if (running && L.state === 'run' && wrapSpin[i]) wrapSpin[i].rotation.y += dt * 1.6; });
+    S.agv.forEach((a, k) => {
+      const A = agvs[k]; A.g.visible = a.phase !== 'off';
+      // heading looks 0.8 m ahead, so the AGV turns round each corner instead of snapping
+      const p = loopPoint(a.s), q = loopPoint(a.s + 0.8);
+      A.g.position.set(p[0], 0, p[1]); A.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
+      if (A.totes) A.totes.visible = a.load > 0;
+    });
+    S.fl.forEach((f, k) => { const F = FLEET[k]; F.g.position.set(f.pos[0], 0, f.pos[1]); F.g.rotation.y = f.head; if (F.load) F.load.visible = f.loaded; });
+    dispTrucks.forEach((g, k) => { g.visible = !!S.truck && S.truck.dock === k; });
+    // live stock: pallets on hold, rack occupancy and pallets waiting at the line pick-ups
+    if (holdPal) {
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+      let n = 0;
+      S.hold.forEach(it => {
+        if (n >= HOLD_SLOTS.length) return;
+        ps.set(it.slot[0], 0.075, it.slot[1]); sc.set(1.2, 0.15, 0.8); m4.compose(ps, q, sc); holdPal.setMatrixAt(n, m4);
+        ps.set(it.slot[0], 0.85, it.slot[1]); sc.set(1.15, 1.4, 0.78); m4.compose(ps, q, sc); holdLoad.setMatrixAt(n, m4); n++;
+      });
+      holdPal.count = holdLoad.count = n; holdPal.instanceMatrix.needsUpdate = holdLoad.instanceMatrix.needsUpdate = true;
+    }
+    rackFill.forEach((r, i) => { const c = Math.min(300, Math.floor(S.wh / 5) + (i < S.wh % 5 ? 1 : 0)); r[0].count = r[1].count = c; });
+    let wi = 0, shared = 0;
+    S.lines.forEach((L, i) => {
+      for (let k = 0; k < L.waiting && wi < waitG.length; k++) {
+        const g = waitG[wi++]; g.visible = true;
+        if (i < 2) { g.position.set(PICKS[0][0] - shared * 1.45, 0.42, PICKS[0][1]); shared++; }
+        else g.position.set(PICKS[i][0] + k * 1.4, 0, PICKS[i][1]);
+      }
+    });
+    for (; wi < waitG.length; wi++) waitG[wi].visible = false;
+    if (inTruck) inTruck.visible = !!S.delivery;
+    if (running) { const mult = speed <= 1 ? 1 : Math.min(3, 1 + speed / 500); people.forEach(w => { if (w !== plannerW || !pa.active) moveWorker(w, dt, mult); }); }
+    stepPlanner(dt);
+    const co = S.presses.find(p => p.state === 'co');
+    craneX += ((co ? co.d.x : 34) - craneX) * Math.min(1, dt * 0.8);
+    if (craneGirder) craneGirder.position.x = craneX;
+  }
+
+  // --- controls ---
+  let running = !reduceMotion, speed = 300, uiAcc = 0;
+  $('sim-play').addEventListener('click', () => { running = !running; renderUI(); });
+  document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+    speed = Number(b.dataset.s); document.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  function resetSim() { newSim(); paScope = 'shift'; repAcc = 0; setPaButtons(); advance(WARM); S.events = []; log('Simulation started, ' + PAR.agvN + ' AGV' + (PAR.agvN > 1 ? 's' : '') + ' in service', 'good'); renderUI(); }
+  $('sim-reset').addEventListener('click', resetSim);
+  const SL = [['mtbf', 'mtbf', v => v + ' h'], ['mttr', 'mttr', v => v + ' min'], ['co', 'coEvery', v => v + ' h'], ['colen', 'coLen', v => v + ' min'],
+    ['perf', 'perf', v => v + '%'], ['rej', 'rej', v => v + '%'], ['agv', 'agvN', v => String(v)]];
+  SL.forEach(([id, key, f]) => {
+    const inp = $('s-' + id), out = $('o-' + id);
+    const apply = () => { PAR[key] = Number(inp.value); out.textContent = f(PAR[key]); };
+    inp.addEventListener('input', () => {
+      apply();
+      if (key === 'agvN') log('AGVs in service set to ' + PAR.agvN, 'warn');
+      if (key === 'mtbf') S.presses.forEach(p => { p.fail = Math.min(p.fail, expoR(p.rg, PAR.mtbf * 3600)); });
+      if (key === 'coEvery') S.presses.forEach(p => { p.co = Math.min(p.co, PAR.coEvery * 3600); });
+    });
+    apply();
+  });
+
+  // --- applying the AI CEO's improvements ---
+  const PAR_LABEL = { mtbf: ['Time between breakdowns', v => v + ' h'], mttr: ['Repair time', v => v + ' min'], coLen: ['Changeover', v => v + ' min'],
+    perf: ['Cycle speed', v => v + '%'], rej: ['Rejects', v => v + '%'], holdH: ['Release hold', v => v + ' h'], cbMerge: ['Goods-in forklifts', v => (v ? '1' : '2')],
+    agvN: ['AGVs in service', v => String(v)], coEvery: ['Colour or mould change every', v => v + ' h'], truckH: ['Dispatch truck every', v => v + ' h'], flexLine: ['Line 4', v => (v ? 'flex, runs when buffers are full' : 'always running')] };
+  // src: who recommended it; area: the planner area it improves
+  const IMPROVEMENTS = [
+    { id: 'pm', src: ['ceo', 'planner'], area: 'moulding', title: 'Preventive maintenance on the presses', why: 'Breakdowns are the biggest stop on the worst base and lid presses.',
+      apply: p => { p.mtbf = Math.min(24, Math.round(p.mtbf * 1.5)); p.mttr = Math.max(10, Math.round(p.mttr * 0.85 / 5) * 5); } },
+    { id: 'smed', src: ['ceo', 'planner'], area: 'shop', title: 'Quick mould change (SMED)', why: 'Changeovers are one of the top losses.',
+      apply: p => { p.coLen = Math.max(15, Math.round(p.coLen / 2 / 5) * 5); } },
+    { id: 'robot', src: ['ceo', 'planner'], area: 'moulding', title: 'Tune robot and labelling timing', why: 'Minor stops and slow cycles are the largest single loss.',
+      apply: p => { p.perf = Math.min(100, p.perf + 3); } },
+    { id: 'spc', src: ['ceo', 'planner'], area: 'qc', title: 'SPC on cavity weights and labels', why: 'Rejects cost press time, resin and recycling.',
+      apply: p => { p.rej = Math.max(0, Math.round(p.rej) / 2); } },
+    { id: 'release', src: ['ceo', 'planner'], area: 'hold', title: 'Positive release after 1 hour', why: 'Pallets wait in the release hold for the full QC period.',
+      apply: p => { p.holdH = 1; } },
+    { id: 'forklift', src: ['ceo', 'planner'], area: 'incoming', title: 'One forklift for goods-in', why: 'Both goods-in forklifts are busy less than 5% of the time.',
+      apply: p => { p.cbMerge = true; } },
+    { id: 'wheel', src: ['planner'], area: 'shop', title: 'Colour-wheel scheduling', why: 'Running colours light to dark in a fixed order means fewer colour changes and cleaner purges.',
+      apply: p => { p.coEvery = Math.min(48, Math.round(p.coEvery * 1.5 / 2) * 2); } },
+    { id: 'flex', src: ['planner'], area: 'assembly', title: 'Line 4 as a flex line', why: 'Four lines can pack more than the presses supply, so lines often wait for bases.',
+      apply: p => { p.flexLine = true; } },
+    { id: 'agv3', src: ['planner'], area: 'agv', title: 'Third AGV on the loop', why: 'The two AGVs are about 80% busy, so one breakdown would block the base presses.',
+      apply: p => { p.agvN = Math.min(3, p.agvN + 1); } },
+    { id: 'truck', src: ['planner'], area: 'dispatch', title: 'Dispatch truck every 3 hours', why: 'Truck capacity only just covers output, and the other changes raise output.',
+      apply: p => { p.truckH = Math.max(2, p.truckH - 1); } }
+  ];
+  const SRC_TXT = { ceo: 'AI CEO', planner: 'Planner' };
+  const applied = new Set();
+  let parBefore = null, lastPlan = null;
+  const lc1 = s => (/^[A-Z]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1)); // keeps acronyms such as SMED and SPC
+  function changesOf(im) {
+    const p = Object.assign({}, PAR); im.apply(p);
+    return Object.keys(PAR_LABEL).filter(k => p[k] !== PAR[k]).map(k => PAR_LABEL[k][0] + ' ' + PAR_LABEL[k][1](PAR[k]) + ' → ' + PAR_LABEL[k][1](p[k])).join(' · ');
+  }
+  function renderImpList() {
+    const box = $('imp-list'), ticked = {};
+    IMPROVEMENTS.forEach(im => { const el = document.getElementById('imp-' + im.id); ticked[im.id] = el ? el.checked : im.src.includes('ceo'); });
+    box.replaceChildren();
+    IMPROVEMENTS.forEach(im => {
+      const lab = document.createElement('label'); lab.className = 'imp' + (applied.has(im.id) ? ' applied' : ''); lab.htmlFor = 'imp-' + im.id;
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'imp-' + im.id; cb.checked = applied.has(im.id) || ticked[im.id]; cb.disabled = applied.has(im.id);
+      const txt = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = im.title;
+      const tags = document.createElement('div'); tags.className = 'tags';
+      im.src.forEach(s => { const t = document.createElement('span'); t.className = 'src src-' + s; t.textContent = SRC_TXT[s]; tags.appendChild(t); });
+      b.appendChild(tags);
+      const chg = document.createElement('div'); chg.className = 'chg'; chg.textContent = applied.has(im.id) ? 'In use in the live simulation' : (changesOf(im) || 'No change at the current settings');
+      const why = document.createElement('div'); why.className = 'why'; why.textContent = im.why;
+      txt.append(b, chg, why); lab.append(cb, txt); box.appendChild(lab);
+    });
+    $('imp-undo').hidden = !applied.size;
+  }
+  // Run a copy of the plant from the same starting state and seed, so both runs see the same random events.
+  function runScenario(par, hours) {
+    const keepS = S, keepPar = Object.assign({}, PAR), keepSeed = SR.get();
+    headless = true;
+    try {
+      Object.assign(PAR, par); newSim(); advance(hours * 3600, 5);
+      const o = oeeOf(S.presses), L = lossesOf(S.presses), shifts = hours / 8;
+      const lr = S.lines.reduce((a, l) => a + l.runT, 0), lp = S.lines.reduce((a, l) => a + l.runT + l.downT + l.stT + l.blkT, 0);
+      const inSvc = S.agv.slice(0, PAR.agvN);
+      return { o, setsShift: S.sets / shifts, lost: Object.fromEntries(L.reasons.map(r => [r.label, r.v / shifts])), lineAvail: lp ? lr / lp : 0,
+        scrapShift: S.scrap / shifts, hold: S.hold.length, fl1: S.fl[3].busy / S.t, fl2: S.fl[4].busy / S.t,
+        l4standby: (S.lines[3].sbT || 0) / S.t, agvBusy: inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / S.t,
+        whChange: S.wh - 900, trucks: S.trucks, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])) };
+    } finally { S = keepS; Object.assign(PAR, keepPar); SR.seed(keepSeed); headless = false; }
+  }
+  function impMsg(text) { const out = $('imp-out'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); }
+  function renderCompare(a, b, chosen) {
+    const out = $('imp-out'); out.replaceChildren();
+    const gain = b.setsShift - a.setsShift;
+    const head = document.createElement('p'); head.className = 'headline';
+    head.textContent = 'Press OEE ' + pct(a.o.O, 1) + ' → ' + pct(b.o.O, 1) + ' (' + (b.o.O >= a.o.O ? '+' : '') + ((b.o.O - a.o.O) * 100).toFixed(1) + ' points), ' + (gain >= 0 ? '+' : '') + fmt(gain) + ' sets a shift.';
+    const tbl = document.createElement('table'); tbl.className = 'tbl cmp';
+    const th = document.createElement('thead'); const hr = document.createElement('tr');
+    ['One-week result', 'Now', 'Improved', 'Change'].forEach((t, i) => { const c = document.createElement('th'); c.textContent = t; if (i) c.className = 'n'; hr.appendChild(c); });
+    th.appendChild(hr); tbl.appendChild(th);
+    const tb = document.createElement('tbody');
+    const grp = t => { const tr = document.createElement('tr'); tr.className = 'grp'; const td = document.createElement('td'); td.colSpan = 4; td.textContent = t; tr.appendChild(td); tb.appendChild(tr); };
+    // higher: true when a bigger number is better
+    const row = (label, va, vb, f, higher, dfmt) => {
+      const tr = document.createElement('tr'), d = vb - va;
+      const better = (higher === null || Math.abs(d) < 1e-9) ? '' : ((d > 0) === higher ? 'better' : 'worse');
+      [label, f(va), f(vb), (d > 0 ? '+' : d < 0 ? '−' : '') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
+      tb.appendChild(tr);
+    };
+    const p1 = v => pct(v, 1), pts = v => (v * 100).toFixed(1) + ' pt', n0 = v => fmt(v);
+    grp('Output');
+    row('Press OEE', a.o.O, b.o.O, p1, true, pts); row('Availability', a.o.A, b.o.A, p1, true, pts);
+    row('Performance', a.o.P, b.o.P, p1, true, pts); row('Quality', a.o.Q, b.o.Q, p1, true, pts);
+    row('Sets per shift', a.setsShift, b.setsShift, n0, true, n0); row('Assembly line availability', a.lineAvail, b.lineAvail, p1, true, pts);
+    grp('Lost press-minutes per shift');
+    ['Breakdowns', 'Changeovers', 'Blocked', 'Minor stops', 'Rejects'].forEach(k => row(k, a.lost[k], b.lost[k], n0, false, n0));
+    grp('Quality and logistics');
+    row('Rejected parts per shift', a.scrapShift, b.scrapShift, n0, false, n0);
+    row('Pallets on release hold', a.hold, b.hold, n0, false, n0);
+    row('Forklift 1 busy', a.fl1, b.fl1, v => pct(v), false, pts); row('Forklift 2 busy', a.fl2, b.fl2, v => pct(v), false, pts);
+    row('AGVs busy', a.agvBusy, b.agvBusy, v => pct(v), false, pts);
+    if (a.l4standby || b.l4standby) row('Line 4 on standby', a.l4standby, b.l4standby, v => pct(v), true, pts);
+    row('Trucks dispatched in the week', a.trucks, b.trucks, n0, true, n0);
+    row('Warehouse stock change in the week', a.whChange, b.whChange, v => (v > 0 ? '+' : '') + fmt(v), null, n0);
+    grp('Planner area scores (0–100)');
+    PL_AREAS.forEach(k => row(PL_NAME[k], a.scores[k], b.scores[k], n0, true, n0));
+    tbl.appendChild(tb);
+    const note = document.createElement('p'); note.className = 'note';
+    note.textContent = 'Both runs simulate 21 shifts from the same starting state, and each press and line draws its breakdowns from the same random stream, so the difference comes from the changes. Changes: ' + chosen.map(im => lc1(im.title)).join(', ') + '.';
+    const bar = document.createElement('div'); bar.className = 'simbar';
+    const go = document.createElement('button'); go.className = 'act'; go.type = 'button'; go.textContent = 'Apply to the live simulation';
+    go.addEventListener('click', applyPlan);
+    bar.appendChild(go);
+    out.append(head, tbl, note, bar);
+    say('These changes would take press OEE from ' + pct(a.o.O, 1) + ' to ' + pct(b.o.O, 1) + ' and add about ' + fmt(gain) + ' sets a shift.');
+    setTimeout(() => { if (!ceo.active) say(''); }, 12000);
+  }
+  function syncSliders() { SL.forEach(([id, key, f]) => { $('s-' + id).value = PAR[key]; $('o-' + id).textContent = f(PAR[key]); }); }
+  function markTrend(text) { if (S.shiftCur) { S.marks = S.marks || []; S.marks.push({ label: S.shiftCur.label, text }); } }
+  function applyPlan() {
+    if (!lastPlan) return;
+    if (!parBefore) parBefore = Object.assign({}, PAR);
+    Object.assign(PAR, lastPlan.par); lastPlan.ids.forEach(id => applied.add(id));
+    S.presses.forEach(p => { p.fail = expoR(p.rg, PAR.mtbf * 3600); });
+    S.measure = takeMeasure(); // planner area checks now score only what happens after this change
+    syncSliders(); renderImpList(); markTrend('improved');
+    log('AI CEO improvements applied: ' + lastPlan.ids.map(id => lc1(IMPROVEMENTS.find(im => im.id === id).title)).join(', '), 'good');
+    impMsg('Applied. The live simulation now runs with these changes, marked on the OEE trend. Watch the next shifts in the shift report.');
+    say('Improvements applied. Watch the OEE trend over the next shifts.'); setTimeout(() => { if (!ceo.active) say(''); }, 8000);
+    lastPlan = null; renderReports();
+  }
+  $('imp-run').addEventListener('click', () => {
+    const chosen = IMPROVEMENTS.filter(im => $('imp-' + im.id).checked && !applied.has(im.id));
+    if (!chosen.length) { impMsg('Tick at least one change that is not applied yet.'); return; }
+    impMsg('Running the plant twice for a week…');
+    $('imp-run').disabled = true;
+    setTimeout(() => {
+      try {
+        const plan = Object.assign({}, PAR); chosen.forEach(im => im.apply(plan));
+        const now = runScenario(Object.assign({}, PAR), 168), imp = runScenario(plan, 168);
+        lastPlan = { par: plan, ids: chosen.map(im => im.id) };
+        renderCompare(now, imp, chosen);
+      } finally { $('imp-run').disabled = false; }
+    }, 30);
+  });
+  $('imp-undo').addEventListener('click', () => {
+    if (!parBefore) return;
+    Object.assign(PAR, parBefore); parBefore = null; applied.clear(); lastPlan = null;
+    S.presses.forEach(p => { p.fail = expoR(p.rg, PAR.mtbf * 3600); });
+    S.measure = takeMeasure(); // planner area checks now score only what happens after this change
+    syncSliders(); renderImpList(); markTrend('undone');
+    log('AI CEO improvements undone; back to the earlier settings', 'warn');
+    impMsg('Undone. The simulation is back on the settings it had before the changes.');
+    renderReports();
+  });
+  // keep the before → after text current when someone moves a scenario slider
+  SL.forEach(([id]) => $('s-' + id).addEventListener('input', renderImpList));
+  renderImpList();
+  function pickImps(ids) { IMPROVEMENTS.forEach(im => { const el = $('imp-' + im.id); if (el && !applied.has(im.id)) el.checked = ids.includes(im.id); }); }
+  // The planner's set: changes for areas scoring under 80 in the last area check, plus capacity areas
+  // (AGV loop, dispatch, warehouse) under 90. Before any check, all of the planner's changes.
+  function plannerPicks() {
+    const done = pa.done;
+    if (!Object.keys(done).length) return IMPROVEMENTS.filter(im => im.src.includes('planner')).map(im => im.id);
+    const need = k => done[k] && done[k].s < (['agv', 'dispatch', 'warehouse'].includes(k) ? 90 : 80);
+    return IMPROVEMENTS.filter(im => im.src.includes('planner') && need(im.area)).map(im => im.id);
+  }
+  function testPlanner() {
+    pickImps(plannerPicks());
+    $('imp-list').closest('.improve').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    $('imp-run').click();
+  }
+  $('imp-pick-ceo').addEventListener('click', () => pickImps(IMPROVEMENTS.filter(im => im.src.includes('ceo')).map(im => im.id)));
+  $('imp-pick-pl').addEventListener('click', () => pickImps(plannerPicks()));
+  $('imp-pick-none').addEventListener('click', () => pickImps([]));
+
+  function simFrame(dt) {
+    if (running) advance(dt * speed);
+    syncScene(dt);
+    uiAcc += dt; if (uiAcc > 0.25) { uiAcc = 0; renderUI(); }
+  }
+  resetSim();
+
+  // ---------- resize and loop ----------
+  function resize() {
+    const w = vp.clientWidth, h = vp.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); labelRenderer.setSize(w, h);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(vp); resize();
+  const spinners = []; world.traverse(o => { if (o.userData && o.userData.spin) spinners.push(o); });
+  const clock = new THREE.Clock(); let t = 0;
+  function loop() {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    simFrame(dt);
+    if (selBox) selBox.update();
+    if (tween) {
+      const k = Math.min(1, (performance.now() - tween.start) / tween.dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(tween.p0, tween.p1, e); controls.target.lerpVectors(tween.t0, tween.t1, e);
+      if (k >= 1) tween = null;
+    }
+    controls.update();
+    renderer.render(scene, camera); labelRenderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+
+</body>
+</html>
