@@ -11,7 +11,7 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 | File | What it is |
 | --- | --- |
 | [`index.html`](index.html) | The interactive 3D model and simulation. It is a single page with no build step. |
-| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes, the improvement plan, the value stream map and the ROI case. |
+| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes, the improvement plan, the value stream map, the ROI case, the AI COO results and the licence. |
 | [`docs/block-layout.png`](docs/block-layout.png) | Block layout drawing of the 126 × 72 m building. |
 
 ## The plant at a glance
@@ -37,6 +37,11 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 - **ROI of the improvements:** each improvement is simulated for a week and priced. You get investment, extra sets, net annual benefit, payback and 3-year ROI per change and for the whole package, and every cost and margin assumption is editable.
 - **AI CEO walk-through:** an avatar walks all 12 areas, reads the live data and lists findings.
 - **Planner area check:** the planner scores 10 areas from 0 to 100 against targets, shows a floor heatmap and ranks the weak areas.
+- **AI COO operations control:** hand the shift to an AI COO and it walks to wherever the plant has a problem and takes live decisions in the simulation:
+  - It sends the toolmaker to help on breakdowns.
+  - It times colour changes around blocked and surplus periods.
+  - It expedites full pallets, covers a stopped line with the flex line and calls trucks early.
+  - It keeps a shift scorecard, logs every decision, writes a handover at each shift change and compares a week with and without it (about +1 OEE point on the plant as built).
 - **Test and apply improvements:**
   - Ten improvements, such as preventive maintenance, quick mould change, SPC, positive release, a flex line, a third AGV and colour-wheel scheduling.
   - Each can be compared over a simulated week against the current plant, using the same breakdowns in both runs, then applied to the live simulation or undone.

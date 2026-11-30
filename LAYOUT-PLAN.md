@@ -23,7 +23,7 @@ This plan puts a 10-press plant making about 35 million tub-and-lid sets a year 
 
 Read it clockwise from the south-west docks. The numbered arrows are the six flow steps. The green dashed line marks the hygiene zone, which you enter only through the changing rooms. Forklifts stay in the shaded storage zones.
 
-An interactive [3D model of this layout](https://haziq-y.github.io/food-container-plant-twin/) shows every press, assembly station, rack, utility unit and vehicle in place. It also runs production, AGVs, forklifts and workers live, reports OEE by press and shift, and has an AI CEO walk-through and a planner area check that find improvements you can test and apply.
+An interactive [3D model of this layout](https://haziq-y.github.io/food-container-plant-twin/) shows every press, assembly station, rack, utility unit and vehicle in place. It also runs production, AGVs, forklifts and workers live, reports OEE by press and shift, and has an AI CEO walk-through, a planner area check that find improvements you can test and apply, and an AI COO that runs day-to-day operations.
 
 ## Why this arrangement
 
@@ -181,6 +181,31 @@ Each change is simulated alone for a week against the same baseline; "all ten to
 
 The flex line's benefit is freed crew hours, which become cash only if they are redeployed or avoid a hire. Without it, the package still pays back in about 10 months. Positive release and the third AGV pay back in lead time and resilience rather than cash, and extra trucks only pay when the higher output needs shipping. All figures can be changed in the 3D model's ROI view, which recalculates at once.
 
+## AI COO operations control
+
+The improvements above change equipment and settings. The AI COO tests what better day-to-day running adds without buying anything. When operations are handed to it in the 3D model, it walks to wherever the plant has a problem and takes live decisions inside the simulation. It keeps a shift scorecard against targets and writes a handover at every shift change.
+
+| Decision | When the COO takes it | Effect |
+| --- | --- | --- |
+| Send the toolmaker to a breakdown | A press breaks down and the toolmaker is free (one breakdown at a time) | Repair is 25 % shorter with a second pair of hands |
+| Pull a colour change forward | A press has been blocked for 5 min, or its part is in surplus (over 8,000 at assembly) while the other part is short, and its change is due within 4 h | Changeover happens while the press could not usefully make parts |
+| Hold a colour change | The change is due but assembly has fewer than 1,500 of that part, and it is the shorter part | Change waits 30 min, at most twice |
+| Expedite a full pallet | A line is blocked because its pallet has not been collected | Reach 1 takes that pallet next |
+| Cover a stopped line | Line 4 runs as a flex line and a core line has stopped | Line 4 starts while both buffers have stock |
+| Call a truck early | The racking is over 80 % full | The next dispatch truck is called now |
+
+One simulated week with and without the COO, with the same breakdowns in both runs:
+
+| One-week result | Without COO | With COO | Change |
+| --- | --- | --- | --- |
+| Press OEE, plant as built | 81.8 % | 82.8 % | +0.9 pt |
+| Sets per shift, plant as built | 37,688 | 38,224 | +537 |
+| Breakdown press-minutes per shift, plant as built | 285 | 237 | −47 |
+| Press OEE, all ten improvements | 90.4 % | 90.9 % | +0.6 pt |
+| Sets per shift, all ten improvements | 41,568 | 41,909 | +341 |
+
+Most of the gain comes from the toolmaker helping on breakdowns: about 150 breakdowns a week, saving about 1,150 repair minutes. The other decisions mainly keep assembly supplied and the docks moving. The cost is toolmaker time taken from mould repair and polishing, which has to be planned with the mould shop. Shift targets on the scorecard are press OEE 80 % or more, quality 98 % or more, 37,333 sets a shift, no more than 30 pallets on the release hold and racking 20–85 % full.
+
 ## Area totals and open questions
 
 Storage takes the largest share of the building at 42 %. Process areas take 30 %.
@@ -205,3 +230,7 @@ Decisions and open points before detailed design:
 - [ ] Customer pallet and carton specs, and stock-holding policy: these set the warehouse size.
 - [ ] Site shape, access road side and local fire and planning rules.
 - [ ] Approve the ten improvements in the improvement plan, validate them against real press data, and confirm the 90 % press OEE target.
+
+## Licence
+
+Copyright © 2026 Haziq-Y. All rights reserved. This layout plan, the 3D model and simulation, and the images are the property of the copyright holder. You may view them, but you may not copy, modify, publish, distribute or sell any part of them, or use them to create derived works, without written permission, except where the law allows it. The 3D model loads three.js, which is MIT-licensed by its own authors and not covered by this notice. All figures are planning assumptions, not engineering, financial or investment advice. See [`LICENSE`](LICENSE).

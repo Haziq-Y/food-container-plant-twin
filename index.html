@@ -187,6 +187,15 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
 .ceo-bubble b { font-family: var(--font-display); font-size: 11.5px; color: var(--accent); }
 .ceo-bubble.pl { border-color: var(--good); }
 .ceo-bubble.pl b { color: var(--good); }
+.ceo-bubble.coo { border-color: var(--warn); }
+.ceo-bubble.coo b { color: var(--warn); }
+.coo-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 210px; overflow-y: auto; }
+.coo-log li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; font-size: 12px; line-height: 1.35; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.coo-log li:hover, .coo-log li:focus-visible { background: color-mix(in srgb, var(--warn) 12%, transparent); outline: none; }
+.coo-log time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coo-log .empty { grid-template-columns: 1fr; color: var(--muted); cursor: default; }
+.coo-log .empty:hover { background: none; }
+#coo-tbl td.n span { font-weight: 600; }
 .pl-badge { font: 600 12px var(--font-mono); color: #fff; padding: 2px 8px; border-radius: 999px; pointer-events: none; box-shadow: 0 0 0 2px var(--panel); }
 .pl-badge.sev-good { background: var(--good); color: #fff; }
 .pl-badge.sev-watch { background: var(--warn); color: #fff; }
@@ -199,6 +208,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
 .lg-bar { background: var(--accent); border-radius: 2px; }
 .lg-dot { background: var(--warn); border-radius: 50%; }
 .lg-ref { height: 0 !important; border-top: 1px dashed var(--muted); vertical-align: 3px !important; }
+[hidden] { display: none !important; }
 .ovl { position: fixed; inset: 0; z-index: 50; background: rgba(10, 16, 24, 0.55); display: grid; place-items: start center; overflow: auto;
   padding-block: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -326,6 +336,27 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
           <tbody></tbody>
         </table>
         <div class="ai-out" id="pl-out" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>AI COO operations control</h2>
+        <div class="simbar">
+          <button class="act" id="coo-go" type="button">Hand operations to the AI COO</button>
+          <label class="chkl" for="coo-follow"><input type="checkbox" id="coo-follow"> Follow with camera</label>
+        </div>
+        <p class="note" id="coo-status">The AI COO runs the shift: it walks to wherever the plant has a problem and takes live operating decisions. It sends the toolmaker to help on breakdowns, pulls colour changes forward into blocked or surplus time, holds changes while assembly is short of parts, expedites full pallets, covers a stopped line with the flex line and calls trucks early when the racking fills. Every decision is logged.</p>
+        <h3 class="ai-h">Shift scorecard</h3>
+        <table class="tbl" id="coo-tbl">
+          <thead><tr><th>Measure</th><th class="n">Target</th><th class="n">This shift</th><th class="n">Last shift</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note" id="coo-count"></p>
+        <h3 class="ai-h">Decisions</h3>
+        <ol class="coo-log" id="coo-log"></ol>
+        <div class="simbar">
+          <button class="ghost" id="coo-cmp" type="button">Compare one week: without vs with the COO</button>
+          <button class="ghost" id="coo-ask" type="button" hidden>Ask Claude for a shift handover</button>
+        </div>
+        <div class="ai-out" id="coo-out" aria-live="polite"></div>
       </section>
       <section>
         <h2>Views</h2>
@@ -1120,7 +1151,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     () => { const p = S.presses.find(q => q.state === 'co'); return viaCross(setter, viaDoor(setter, p ? [p.d.x + (p.d.base ? -2 : 2), p.d.base ? 6.6 : 17.6] : [45, 31.5], 45)); });
   worker('Goods-in inspector', 'Incoming store', 'Checks deliveries, supplier certificates and food-contact declarations.', false, [[19.5, 65.4, 10], [16, 66.6, 6], [19.5, 65.4, 6], [21.5, 60, 3]]);
   worker('Dispatch clerk', 'Finished goods warehouse', 'Checks pallet labels and paperwork at the dispatch docks.', false, [[86, 70.4, 8], [100, 70.4, 5], [121, 70.4, 6], [100, 70.4, 4]]);
-  worker('Toolmaker', 'Mould shop', 'Repairs and polishes moulds and change parts.', false, [[57, 32, 10], [64, 31.2, 8], [60, 36.4, 10]]);
+  // when the AI COO sends the toolmaker to help on a breakdown, they walk to that press, then back to the mould shop
+  const toolm = worker('Toolmaker', 'Mould shop', 'Repairs and polishes moulds and change parts. When the AI COO runs the shift, they join the technician on a press breakdown.', false, [[57, 32, 10], [64, 31.2, 8], [60, 36.4, 10]],
+    () => { const i = S.coo.assistP, p = i === null ? null : S.presses[i]; if (!p && toolm.g.position.z > 27) return null;
+      return viaCross(toolm, viaDoor(toolm, p ? [p.d.x + (p.d.base ? 3.4 : -3.4), p.d.base ? 6.6 : 17.6] : [57, 32], 59.2)); });
   worker('Regrind operator', 'Regrind', 'Feeds clean rejects to the granulators and labels the regrind bins.', false, [[30, 32.8, 8], [30, 36.5, 5], [33.8, 36.6, 4]]);
   worker('Shift manager', 'Offices and pedestrian spine', 'Walks from the offices along the spine to the changing rooms.', false,
     [[55, 57.2, 6], [55, 41.5, 0], [77, 41.5, 0], [77, 39.2, 5], [77, 41.5, 0], [30, 41.5, 3], [55, 41.5, 0]]);
@@ -1148,6 +1182,32 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   ceoEl.append(ceoName, ceoMsg);
   const ceoTag = new THREE.CSS2DObject(ceoEl); ceoTag.position.set(0, 2.3, 0); ceoG.add(ceoTag);
   const ceoAv = { legs: [ceoG.getObjectByName('legL'), ceoG.getObjectByName('legR')], arms: [ceoG.getObjectByName('armL'), ceoG.getObjectByName('armR')], phase: 0 };
+
+  // ---------- AI COO avatar: shop-floor operations lead in a hi-vis vest and hard hat ----------
+  const OM = { trousers: mt(0x3a3f47), shirt: mt(0xcfe0f0), vest: mt(0xf08a1c), stripe: mt(0xe8eef2), hat: mt(0xf4f4f0),
+    ring: new THREE.MeshStandardMaterial({ color: 0xf0a020, emissive: 0xf0a020, emissiveIntensity: 0.9 }) };
+  function cooBody(g) {
+    [['legL', -0.11], ['legR', 0.11]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 0.9, 0); g.add(p); bx(p, 0.15, 0.88, 0.18, 0, -0.88, 0, OM.trousers); bx(p, 0.17, 0.1, 0.28, 0, -0.9, 0.04, M.dark); });
+    bx(g, 0.44, 0.64, 0.26, 0, 0.86, 0, OM.shirt);
+    bx(g, 0.47, 0.5, 0.29, 0, 0.92, 0, OM.vest);
+    bx(g, 0.48, 0.05, 0.3, 0, 0.8, 0, OM.stripe); bx(g, 0.48, 0.05, 0.3, 0, 1.0, 0, OM.stripe);
+    [['armL', -0.29], ['armR', 0.29]].forEach(([n, x]) => { const p = new THREE.Group(); p.name = n; p.position.set(x, 1.46, 0); g.add(p); bx(p, 0.11, 0.6, 0.13, 0, -0.6, 0, OM.shirt); });
+    const hd = new THREE.Mesh(GS, PM.skin); hd.scale.setScalar(0.135); hd.position.set(0, 1.66, 0); hd.castShadow = true; g.add(hd);
+    const hat = new THREE.Mesh(GS, OM.hat); hat.scale.set(0.16, 0.09, 0.17); hat.position.set(0, 1.76, 0); g.add(hat);
+    bx(g, 0.3, 0.02, 0.34, 0, 1.73, 0.03, OM.hat);
+    // tablet in the right hand
+    const arm = g.getObjectByName('armR'); bx(arm, 0.2, 0.02, 0.28, 0.02, -0.62, 0.12, M.dark);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 8, 48), OM.ring); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  }
+  const COO_HOME = [61.6, 58];
+  const cooG = machine('AI COO', 'Runs the shift on the floor', 'Digital AI COO. Hand operations to it and it walks to wherever the plant has a problem, takes live operating decisions (breakdown help, colour-change timing, pallet priority, flex-line cover, early trucks), keeps a shift scorecard and writes a handover at every shift change.',
+    COO_HOME[0], COO_HOME[1], Math.PI, g => cooBody(g), 'People');
+  const cooEl = document.createElement('div'); cooEl.className = 'ceo-bubble coo';
+  const cooNm = document.createElement('b'); cooNm.textContent = 'AI COO';
+  const cooMsg = document.createElement('span'); cooMsg.hidden = true;
+  cooEl.append(cooNm, cooMsg);
+  const cooTag = new THREE.CSS2DObject(cooEl); cooTag.position.set(0, 2.3, 0); cooG.add(cooTag);
+  const cooAv = { legs: [cooG.getObjectByName('legL'), cooG.getObjectByName('legR')], arms: [cooG.getObjectByName('armL'), cooG.getObjectByName('armR')], phase: 0 };
 
   // ---------- routes, hygiene, flow ----------
   const routeG = new THREE.Group(); world.add(routeG);
@@ -1317,7 +1377,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   const expoR = (rg, mean) => -Math.log(1 - rg() * 0.999999) * mean;
   // holdH: QC release hold in hours; cbMerge: one goods-in forklift does both jobs
   // truckH: hours between dispatch trucks; flexLine: line 4 only runs when the base and lid buffers are full
-  const PAR = { mtbf: 8, mttr: 30, coEvery: 16, coLen: 45, perf: 93, rej: 2, agvN: 2, holdH: 4, cbMerge: false, truckH: 4, flexLine: false };
+  // coo: the AI COO runs day-to-day operations (live decisions, see cooAct and the AI COO section)
+  const PAR = { mtbf: 8, mttr: 30, coEvery: 16, coLen: 45, perf: 93, rej: 2, agvN: 2, holdH: 4, cbMerge: false, truckH: 4, flexLine: false, coo: false };
   const STATION_CAP = 576, AGV_LOAD = 192, BASE_CAP = 12000, LID_CAP = 12000, LINE_RATE = 1700, PALLET = 960, WH_CAP = 1500, TRUCK = 22;
   const STATE_TXT = { run: 'Running', down: 'Breakdown', co: 'Changeover', blk: 'Blocked', starved: 'Starved', standby: 'Standby' };
   const LAMP = { run: 0x2fb35a, down: 0xe0413a, co: 0xf0a020, blk: 0x8a96a3, starved: 0x8a96a3, standby: 0x4f8fe0 };
@@ -1352,6 +1413,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       hold: [], holdRes: new Set(), wh: 900, shipped: 0, scrap: 0, sets: 0, samples: [[0, 0]], events: [],
       nextTruck: 3 * 3600, truck: null, trucks: 0, nextDelivery: 3600, delivery: null, nextOcta: 1800, octa: 0, putPending: 0,
       fl: FLEET.map(F => ({ pos: F.home.slice(), head: 0, q: [], task: null, phase: 'idle', path: [], pi: 0, timer: 0, loaded: false, busy: 0, moves: 0 })),
+      coo: { pulled: 0, deferred: 0, expedite: 0, cover: 0, trucks: 0, assist: 0, assistP: null, assistMin: 0, acts: [] },
       start: Date.now()
     };
   }
@@ -1423,6 +1485,11 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       it.tasked = true; S.putPending++;
       S.fl[1].q.push({ pick: it.slot, drop: rackSlot(), onPick() { S.hold.splice(S.hold.indexOf(it), 1); S.holdRes.delete(it.si); }, done() { S.putPending--; S.wh++; } });
     }
+    // AI COO: call the next truck early when the racking is over 80% full
+    if (PAR.coo && !S.truck && S.wh > WH_CAP * 0.8 && S.nextTruck - S.t > 3600) {
+      S.nextTruck = S.t; S.coo.trucks++;
+      cooAct('Called the next dispatch truck early: the racking is ' + pct(S.wh / WH_CAP) + ' full', 'dispatch', null);
+    }
     // dispatch trucks, alternating docks 1 and 3
     if (!S.truck && S.t >= S.nextTruck) {
       S.nextTruck = S.t + PAR.truckH * 3600;
@@ -1457,11 +1524,23 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   function simClock(t, secs) { if (t < WARM) return 'Warm-up'; const d = simDate(t); return DAYS[d.getDay()] + ' ' + hms(d, secs); }
   function shift(t) { const h = simDate(t).getHours(); return 'Shift ' + (h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C'); }
   function log(msg, kind) { S.events.unshift({ t: S.t, msg, kind }); if (S.events.length > 40) S.events.pop(); evDirty = true; }
+  // AI COO decision record: key is the walk-route stop it relates to, press / line pick what to highlight
+  const COO_BLK_MIN = 5, COO_PULL_H = 4, COO_SHORT = 1500, COO_SURPLUS = 8000, COO_ASSIST = 0.75;
+  function cooPull(p, i, why) {
+    const early = p.co;
+    p.state = 'co'; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; p.cooDef = 0; S.coo.pulled++; S.coCount++;
+    cooAct('Pulled ' + p.d.name + "'s colour change forward by " + (early / 3600).toFixed(1) + ' h ' + why, p.d.base ? 'base' : 'lid', i);
+  }
+  function cooAct(msg, key, press, line) {
+    S.coo.acts.unshift({ t: S.t, msg, key, press: press === undefined ? null : press, line: line === undefined ? null : line, real: performance.now() });
+    if (S.coo.acts.length > 30) S.coo.acts.pop();
+    log('AI COO: ' + msg, 'good');
+  }
 
   function stepPress(p, i, h) {
     if (p.state === 'down' || p.state === 'co') {
       p.timer -= h; if (p.state === 'down') p.downT += h; else p.coT += h;
-      if (p.timer <= 0) p.state = 'run';
+      if (p.timer <= 0) { p.state = 'run'; if (S.coo.assistP === i) S.coo.assistP = null; }
       return;
     }
     const base = p.d.base;
@@ -1469,15 +1548,36 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       ? (base ? S.station[i] <= STATION_CAP - AGV_LOAD : S.lidBuf <= LID_CAP - 2000)
       : (base ? S.station[i] + p.d.cav <= STATION_CAP : S.lidBuf + p.d.cav <= LID_CAP);
     if (!room) {
-      if (p.state !== 'blk') log(p.d.name + ' blocked: ' + (base ? 'tote station full, no AGV free' : 'lid buffer full'), 'warn');
-      p.state = 'blk'; p.blkT += h; return;
+      if (p.state !== 'blk') { log(p.d.name + ' blocked: ' + (base ? 'tote station full, no AGV free' : 'lid buffer full'), 'warn'); p.blkSince = S.t; }
+      p.state = 'blk'; p.blkT += h;
+      // AI COO: a press that has been blocked for a while and is due a colour change within COO_PULL_H hours
+      // does the change now, while it cannot make parts anyway. One change at a time: there is one setter and one crane.
+      if (PAR.coo && S.t - p.blkSince >= COO_BLK_MIN * 60 && p.co < COO_PULL_H * 3600 && !S.presses.some(q => q.state === 'co'))
+        cooPull(p, i, 'into blocked time (' + (base ? 'tote station full' : 'lid buffer full') + ')');
+      return;
     }
+    // AI COO: a change due soon is done now while assembly has a surplus of this part and is short of the other one,
+    // so the lost parts would only have added to stock
+    if (PAR.coo && p.co > 0 && p.co < COO_PULL_H * 3600 && (base ? S.baseBuf > COO_SURPLUS && S.lidBuf < COO_SURPLUS / 2 : S.lidBuf > COO_SURPLUS && S.baseBuf < COO_SURPLUS / 2)
+      && !S.presses.some(q => q.state === 'co')) { cooPull(p, i, 'while assembly has ' + fmt(base ? S.baseBuf : S.lidBuf) + (base ? ' bases' : ' lids') + ' in stock'); return; }
     p.state = 'run'; p.runT += h; p.fail -= h; p.co -= h;
     if (p.fail <= 0) {
-      const d = Math.max(5, expoR(p.rg, PAR.mttr)); p.state = 'down'; p.timer = d * 60; p.fail = expoR(p.rg, PAR.mtbf * 3600);
-      log(p.d.name + ' breakdown, ' + Math.round(d) + ' min to repair', 'bad'); return;
+      let d = Math.max(5, expoR(p.rg, PAR.mttr)); p.state = 'down'; p.fail = expoR(p.rg, PAR.mtbf * 3600);
+      log(p.d.name + ' breakdown, ' + Math.round(d) + ' min to repair', 'bad');
+      // AI COO: send the toolmaker as a second pair of hands when they are free (one breakdown at a time)
+      if (PAR.coo && S.coo.assistP === null) {
+        const d2 = d * COO_ASSIST; S.coo.assistP = i; S.coo.assist++; S.coo.assistMin += d - d2;
+        cooAct('Sent the toolmaker to help repair ' + p.d.name + ': repair cut from ' + Math.round(d) + ' to ' + Math.round(d2) + ' min', base ? 'base' : 'lid', i); d = d2;
+      }
+      p.timer = d * 60; return;
+    }
+    // AI COO: hold a due change for 30 min (twice at most) while assembly is short of the part this press makes
+    if (p.co <= 0 && PAR.coo && (p.cooDef || 0) < 2 && (base ? S.baseBuf < COO_SHORT && S.baseBuf <= S.lidBuf : S.lidBuf < COO_SHORT && S.lidBuf <= S.baseBuf)) {
+      p.co = 1800; p.cooDef = (p.cooDef || 0) + 1; S.coo.deferred++;
+      cooAct('Held ' + p.d.name + "'s colour change for 30 min: assembly has only " + fmt(base ? S.baseBuf : S.lidBuf) + (base ? ' bases' : ' lids') + ' waiting', base ? 'base' : 'lid', i);
     }
     if (p.co <= 0) {
+      p.cooDef = 0;
       p.state = 'co'; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; S.coCount++;
       log(p.d.name + ' colour or mould change, ' + PAR.coLen + ' min', 'warn'); return;
     }
@@ -1496,11 +1596,23 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     // Flex line: line 4 stands by (planned, so not counted against availability) and starts only when both
     // buffers hold a good stock; it stops again before it would starve the three core lines.
     if (i === 3 && PAR.flexLine) {
+      // AI COO: start the flex line to cover a core line that has stopped, as long as both buffers have stock
+      const cover = PAR.coo && S.lines.some((o, j) => j < 3 && o.state === 'down') && S.baseBuf > 1500 && S.lidBuf > 1500;
       if (L.state === 'standby') {
-        if (S.baseBuf > 4000 && S.lidBuf > 4000) { L.state = 'run'; log('Line 4 (flex) started: buffers are full', 'good'); } else { L.sbT = (L.sbT || 0) + h; return; }
-      } else if (S.baseBuf < 800 || S.lidBuf < 800) { L.state = 'standby'; L.sbT = (L.sbT || 0) + h; return; }
+        if (S.baseBuf > 4000 && S.lidBuf > 4000) { L.state = 'run'; log('Line 4 (flex) started: buffers are full', 'good'); }
+        else if (cover) { L.state = 'run'; S.coo.cover++; cooAct('Started flex line 4 to cover line ' + (S.lines.findIndex(o => o.state === 'down') + 1) + ', which has stopped', 'asm', null, 3); }
+        else { L.sbT = (L.sbT || 0) + h; return; }
+      } else if ((S.baseBuf < 800 || S.lidBuf < 800) && !cover) { L.state = 'standby'; L.sbT = (L.sbT || 0) + h; return; }
     } else if (L.state === 'standby') L.state = 'run';
-    if (L.waiting >= 2) { if (L.state !== 'blk') log('Line ' + (i + 1) + ' blocked: pallet not collected', 'warn'); L.state = 'blk'; L.blkT += h; return; }
+    if (L.waiting >= 2) {
+      if (L.state !== 'blk') {
+        log('Line ' + (i + 1) + ' blocked: pallet not collected', 'warn');
+        // AI COO: move this line's pallet to the front of Reach 1's job list
+        const q = S.fl[0].q, k = q.findIndex(t => t.pick === PICKS[i]);
+        if (PAR.coo && k > 0) { q.unshift(q.splice(k, 1)[0]); S.coo.expedite++; cooAct('Moved line ' + (i + 1) + "'s full pallet to the front of Reach 1's jobs: the line is blocked", 'asm', null, i); }
+      }
+      L.state = 'blk'; L.blkT += h; return;
+    }
     L.fail -= h;
     if (L.fail <= 0) { const d = Math.max(4, expoR(L.rg, 15)); L.state = 'down'; L.timer = d * 60; L.fail = expoR(L.rg, 12 * 3600); log('Line ' + (i + 1) + ' stop, ' + Math.round(d) + ' min', 'bad'); return; }
     L.prog += h * LINE_RATE / 3600;
@@ -1562,7 +1674,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
 
   // --- shifts and losses ---
   // A shift record holds the change in every press counter between its start and end snapshots.
-  function snapNow() { return { sets: S.sets, scrap: S.scrap, presses: S.presses.map(p => ({ runT: p.runT, downT: p.downT, coT: p.coT, blkT: p.blkT, total: p.total, good: p.good })) }; }
+  function snapNow() { return { t: S.t, sets: S.sets, scrap: S.scrap, presses: S.presses.map(p => ({ runT: p.runT, downT: p.downT, coT: p.coT, blkT: p.blkT, total: p.total, good: p.good })) }; }
   function deltaOf(snap) {
     return S.presses.map((p, i) => { const s = snap.presses[i];
       return { d: p.d, runT: p.runT - s.runT, downT: p.downT - s.downT, coT: p.coT - s.coT, blkT: p.blkT - s.blkT, total: p.total - s.total, good: p.good - s.good }; });
@@ -1595,6 +1707,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     S.shifts.unshift(r); if (S.shifts.length > 12) S.shifts.pop();
     if (!headless && typeof paScope === 'number') paScope = Math.min(paScope + 1, S.shifts.length - 1);
     log('Shift ' + r.label + ' closed: OEE ' + (r.o.O * 100).toFixed(1) + '%, ' + Math.round(r.sets).toLocaleString('en-GB') + ' sets', 'good');
+    if (PAR.coo && !headless) cooHandover(r);
     S.shiftCur = { key: info.key, label: info.label, snap: snapNow(), partial: false };
   }
   function advance(sec, maxStep) { const ms = maxStep || 2; while (sec > 0) { const h = Math.min(ms, sec); step(h); sec -= h; } }
@@ -1678,7 +1791,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     }
     renderSelLive();
     $('sim-play').textContent = running ? 'Pause' : 'Play';
-    if (repAcc++ % 4 === 0) renderReports();
+    if (repAcc++ % 4 === 0) { renderReports(); renderCoo(); }
   }
 
   // --- shift report and Pareto ---
@@ -2167,7 +2280,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   let sampleFn = null, aiCtl = null;
   (async () => {
     try { sampleFn = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sampleFn = null; }
-    $('ceo-ask').hidden = !sampleFn;
+    $('ceo-ask').hidden = !sampleFn; $('coo-ask').hidden = !sampleFn;
   })();
   const r1 = v => Math.round(v * 1000) / 10;
   function plantSnapshot() {
@@ -2186,7 +2299,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       logistics: { pallets_on_release_hold: S.hold.length, release_hold_hours: PAR.holdH, one_goods_in_forklift: PAR.cbMerge, warehouse_pallets: S.wh, warehouse_capacity: WH_CAP, trucks_dispatched: S.trucks, pallets_shipped: S.shipped, truck_every_hours: PAR.truckH, line_4_flex: PAR.flexLine, pallets_per_truck: TRUCK, sets_per_pallet: PALLET },
       scenario: { mtbf_h: PAR.mtbf, mttr_min: PAR.mttr, changeover_every_h: PAR.coEvery, changeover_min: PAR.coLen, cycle_speed_pct: PAR.perf, reject_pct: PAR.rej },
       walkthrough_findings: ceo.finds.map(f => ({ area: f.area, rating: SEV_TXT[f.sev], finding: f.text })),
-      improvements_already_applied: IMPROVEMENTS.filter(im => applied.has(im.id)).map(im => im.title)
+      improvements_already_applied: IMPROVEMENTS.filter(im => applied.has(im.id)).map(im => im.title),
+      ai_coo_running_operations: PAR.coo
     };
   }
   function buildPrompt() {
@@ -2238,10 +2352,216 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   $('ceo-ask').addEventListener('click', askAI);
   $('ceo-stop').addEventListener('click', () => { if (aiCtl) aiCtl.abort(); });
 
+  // --- AI COO operations control ---
+  // The COO walks the CEO's route (it follows walkways and crossings) as a loop, taking the shorter way round
+  // to the stop nearest the current problem. Its decisions are made inside the simulation (see cooAct), so the
+  // one-week comparison runs them headless with the same random streams.
+  const COO_PLAN_H = 35e6 / 7500, COO_SPEED = 4.5;
+  const COO_ROUTE = CEO_ROUTE.map(w => w.slice()); COO_ROUTE[COO_ROUTE.length - 1] = [COO_HOME[0], COO_HOME[1], 'office'];
+  const cooCum = [0]; let cooLen = 0;
+  COO_ROUTE.forEach((w, i) => { const n = COO_ROUTE[(i + 1) % COO_ROUTE.length]; cooLen += Math.hypot(n[0] - w[0], n[1] - w[1]); if (i < COO_ROUTE.length - 1) cooCum.push(cooLen); });
+  const cooStop = k => COO_ROUTE.findIndex(w => w[2] === k);
+  const coo = { k: COO_ROUTE.length - 1, nx: null, goal: COO_ROUTE.length - 1, hot: null, dwell: 0, box: null, logKey: null };
+  const pressWord = p => p.d.name + (p.d.base ? ' (base)' : ' (lid)');
+  function cooHot() {
+    const pk = p => (p.d.base ? 'base' : 'lid');
+    const down = S.presses.map((p, i) => ({ p, i })).filter(o => o.p.state === 'down').sort((a, b) => b.p.timer - a.p.timer)[0];
+    if (down) return { key: pk(down.p), press: down.i, why: pressWord(down.p) + ' breakdown: the technician is on it, ' + Math.max(1, Math.ceil(down.p.timer / 60)) + ' min to go.' };
+    const lb = S.lines.findIndex(l => l.state === 'blk');
+    if (lb >= 0) return { key: 'asm', line: lb, why: 'Line ' + (lb + 1) + ' is blocked: its full pallet is waiting for Reach 1.' };
+    const ld = S.lines.findIndex(l => l.state === 'down');
+    if (ld >= 0) return { key: 'asm', line: ld, why: 'Line ' + (ld + 1) + ' has stopped, ' + Math.max(1, Math.ceil(S.lines[ld].timer / 60)) + ' min to restart.' };
+    const ls = S.lines.filter(l => l.state === 'starved').length;
+    if (ls >= 2) return { key: 'asm', why: ls + ' lines are waiting for ' + (S.baseBuf < 1 ? 'bases' : 'lids') + '.' };
+    const bi = S.presses.findIndex(p => p.state === 'blk');
+    if (bi >= 0) { const p = S.presses[bi]; return { key: pk(p), press: bi, why: pressWord(p) + ' is blocked: ' + (p.d.base ? 'its tote station is full.' : 'the lid buffer is full.') }; }
+    const ci = S.presses.findIndex(p => p.state === 'co');
+    if (ci >= 0) { const p = S.presses[ci]; return { key: pk(p), press: ci, why: pressWord(p) + ' colour change, ' + Math.max(1, Math.ceil(p.timer / 60)) + ' min to go.' }; }
+    if (S.wh > WH_CAP * 0.85) return { key: 'wh', why: 'The racking is ' + pct(S.wh / WH_CAP) + ' full.' };
+    if (S.hold.length >= 32) return { key: 'hold', why: S.hold.length + ' of 36 release-hold places are in use.' };
+    if (S.truck) return { key: 'dispatch', why: 'Truck loading at dock ' + (S.truck.dock ? 3 : 1) + ': ' + S.truck.loaded + ' of ' + S.truck.need + ' pallets.' };
+    return { key: 'office', why: 'Every area is running. Reviewing the shift scorecard.' };
+  }
+  function cooTarget(o) { return o.press !== undefined && o.press !== null ? pressG[o.press] : o.line !== undefined && o.line !== null ? lineG[o.line].pal : null; }
+  function cooBox(target) {
+    if (coo.box) { scene.remove(coo.box); coo.box = null; }
+    if (target) { coo.box = new THREE.BoxHelper(target, 0xf0a020); scene.add(coo.box); }
+  }
+  function cooSay(t) { cooMsg.textContent = t; cooMsg.hidden = !t; cooTag.position.y = t ? 3.4 : 2.3; }
+  function stepCoo(dt) {
+    const g = cooG;
+    const pose3 = (moving, d) => { cooAv.phase += d * 9 * moving; const a = moving ? Math.sin(cooAv.phase) * 0.6 : 0; cooAv.legs[0].rotation.x = a; cooAv.legs[1].rotation.x = -a; cooAv.arms[0].rotation.x = -a * 0.8; cooAv.arms[1].rotation.x = a * 0.4; };
+    OM.ring.emissiveIntensity = PAR.coo ? 0.6 + 0.4 * Math.sin(performance.now() / 260) : 0.25;
+    // choose where to go: on arrival after a short dwell, or straight away when off duty
+    coo.dwell -= dt;
+    if (!PAR.coo) { if (coo.hot) { coo.hot = null; cooBox(null); cooSay(''); } coo.goal = COO_ROUTE.length - 1; }
+    else if (coo.nx === null && coo.k === coo.goal && coo.dwell <= 0) {
+      const h = cooHot(); coo.hot = h; coo.goal = cooStop(h.key); coo.dwell = 4; cooBox(cooTarget(h));
+    }
+    // a decision taken in the last 7 s is shown in the bubble; otherwise the problem being looked at
+    if (PAR.coo) {
+      const a = S.coo.acts[0], fresh = a && performance.now() - a.real < 7000;
+      cooSay(fresh ? a.msg + '.' : coo.hot ? (coo.k === coo.goal && coo.nx === null ? coo.hot.why : 'Heading to ' + STOP_NAME[coo.hot.key].toLowerCase() + '.') : '');
+    }
+    if (coo.nx === null) {
+      if (coo.k === coo.goal) { pose3(0, dt); return; }
+      const n = COO_ROUTE.length, fwd = ((cooCum[coo.goal] - cooCum[coo.k]) % cooLen + cooLen) % cooLen;
+      coo.nx = (coo.k + (fwd <= cooLen - fwd ? 1 : -1) + n) % n;
+    }
+    const wp = COO_ROUTE[coo.nx], dx = wp[0] - g.position.x, dz = wp[1] - g.position.z, d = Math.hypot(dx, dz), stepLen = COO_SPEED * dt;
+    if (d > stepLen) { g.position.x += dx / d * stepLen; g.position.z += dz / d * stepLen; g.rotation.y = Math.atan2(dx, dz); pose3(1, dt); }
+    else { g.position.x = wp[0]; g.position.z = wp[1]; coo.k = coo.nx; coo.nx = null; if (coo.k === coo.goal) coo.dwell = 4; }
+    if ($('coo-follow').checked && !ceo.active && !pa.active && !tween) {
+      const tx = g.position.x - 63, tz = g.position.z - 36, k = Math.min(1, dt * 2.5);
+      const ddx = (tx - controls.target.x) * k, ddz = (tz - controls.target.z) * k;
+      controls.target.x += ddx; controls.target.z += ddz; camera.position.x += ddx; camera.position.z += ddz;
+    }
+  }
+  function cooHandover(r) {
+    const top = r.losses.reasons.slice().sort((a, b) => b.v - a.v)[0], worst = r.losses.machines.slice().sort((a, b) => b.v - a.v)[0];
+    const n = S.coo.acts.filter(a => a.t >= S.t - 8 * 3600 && !a.handover).length;
+    cooAct('Handover, shift ' + r.label + (r.partial ? ' (part shift)' : '') + ': OEE ' + pct(r.o.O, 1) + ', ' + fmt(r.sets) + ' sets' + (r.partial ? '' : ' (' + pct(r.sets / (COO_PLAN_H * 8)) + ' of plan)') + ', ' + n + ' decisions. Next shift, watch ' + worst.label + ' and ' + top.label.toLowerCase() + ', which cost ' + fmt(top.v) + ' press-min', 'office');
+    S.coo.acts[0].handover = true;
+  }
+  const cooRows = {};
+  [['oee', 'Press OEE', '≥ 80%'], ['q', 'Quality', '≥ 98%'], ['sets', 'Sets packed', fmt(COO_PLAN_H * 8)], ['press', 'Presses running', '10'],
+   ['lines', 'Lines running', '4'], ['hold', 'Pallets on hold', '≤ 30'], ['wh', 'Racking full', '20–85%']].forEach(([k, label, target]) => {
+    const tr = document.createElement('tr'), c = [0, 1, 2, 3].map(() => document.createElement('td'));
+    c[0].textContent = label; c[1].textContent = target; c[1].className = c[2].className = c[3].className = 'n';
+    tr.append(...c); $('coo-tbl').tBodies[0].appendChild(tr); cooRows[k] = c;
+  });
+  function cooCell(td, text, sev) { td.replaceChildren(); const s = document.createElement('span'); s.textContent = text; if (sev) s.className = 'sev-' + sev; td.appendChild(s); }
+  function renderCoo() {
+    const cur = S.shiftCur, list = cur ? deltaOf(cur.snap) : S.presses, o = oeeOf(list), last = S.shifts[0];
+    const el = cur ? Math.max(60, S.t - cur.snap.t) : 60, sets = cur ? S.sets - cur.snap.sets : 0, ratio = sets / (COO_PLAN_H * el / 3600);
+    const g3 = (v, good, watch) => (v >= good ? 'good' : v >= watch ? 'watch' : 'act');
+    cooCell(cooRows.oee[2], pct(o.O, 1), g3(o.O, 0.8, 0.75)); cooRows.oee[3].textContent = last ? pct(last.o.O, 1) : '–';
+    cooCell(cooRows.q[2], pct(o.Q, 1), g3(o.Q, 0.98, 0.97)); cooRows.q[3].textContent = last ? pct(last.o.Q, 1) : '–';
+    cooCell(cooRows.sets[2], fmt(sets) + ' · ' + pct(ratio), g3(ratio, 1, 0.95));
+    cooRows.sets[3].textContent = last ? fmt(last.sets) + (last.partial ? '' : ' · ' + pct(last.sets / (COO_PLAN_H * 8))) : '–';
+    const pr = S.presses.filter(p => p.state === 'run').length, lr = S.lines.filter(l => l.state === 'run').length;
+    cooCell(cooRows.press[2], String(pr), pr >= 9 ? 'good' : pr >= 7 ? 'watch' : 'act'); cooRows.press[3].textContent = '–';
+    cooRows.lines[1].textContent = PAR.flexLine ? '3 + flex' : '4';
+    cooCell(cooRows.lines[2], String(lr), lr >= (PAR.flexLine ? 3 : 4) ? 'good' : lr >= 2 ? 'watch' : 'act'); cooRows.lines[3].textContent = '–';
+    cooCell(cooRows.hold[2], String(S.hold.length), S.hold.length <= 30 ? 'good' : S.hold.length <= 34 ? 'watch' : 'act'); cooRows.hold[3].textContent = '–';
+    const occ = S.wh / WH_CAP; cooCell(cooRows.wh[2], pct(occ), occ >= 0.2 && occ <= 0.85 ? 'good' : occ <= 0.9 ? 'watch' : 'act'); cooRows.wh[3].textContent = '–';
+    const c = S.coo;
+    $('coo-count').textContent = (PAR.coo ? 'Decisions since reset. ' : 'The AI COO is off. Decisions since reset. ') + 'Toolmaker sent to breakdowns: ' + c.assist + ' (' + fmt(c.assistMin) + ' repair min saved) · colour changes pulled forward: ' + c.pulled + ' · held for assembly: ' + c.deferred
+      + ' · pallets expedited: ' + c.expedite + ' · flex-line covers: ' + c.cover + ' · early trucks: ' + c.trucks + '.';
+    $('coo-go').textContent = PAR.coo ? 'Take operations back' : 'Hand operations to the AI COO';
+    $('coo-go').setAttribute('aria-pressed', String(PAR.coo));
+    const key = c.acts.length + ':' + (c.acts[0] ? c.acts[0].real : 0);
+    if (key === coo.logKey) return;
+    coo.logKey = key;
+    const ol = $('coo-log'); ol.replaceChildren();
+    if (!c.acts.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = PAR.coo ? 'No decisions yet. The COO acts when a press breaks down or blocks, a line stops, assembly runs short or the racking fills.' : 'Hand operations to the AI COO to see its decisions here.'; ol.appendChild(li); return; }
+    c.acts.slice(0, 12).forEach(a => {
+      const li = document.createElement('li'); li.tabIndex = 0;
+      const tm = document.createElement('time'); tm.textContent = simClock(a.t, false);
+      const m = document.createElement('span'); m.textContent = a.msg + '.';
+      li.append(tm, m);
+      const go = () => { const w = COO_ROUTE[cooStop(a.key)]; fly([w[0] - 63 + 10, 16, w[1] - 36 + 14], [w[0] - 63, 0, w[1] - 36]); setViewPressed(null); const t = cooTarget(a); if (t) select(t); };
+      li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      ol.appendChild(li);
+    });
+  }
+  $('coo-go').addEventListener('click', () => {
+    PAR.coo = !PAR.coo; S.measure = takeMeasure(); markTrend(PAR.coo ? 'COO on' : 'COO off');
+    log(PAR.coo ? 'AI COO took over day-to-day operations' : 'Operations handed back from the AI COO', PAR.coo ? 'good' : 'warn');
+    $('coo-status').textContent = PAR.coo
+      ? 'The AI COO is running the shift. Its decisions appear below and in the event log, and the shift scorecard updates live. It writes a handover at each shift change.'
+      : 'Operations are back under manual control. The COO walks back to the offices.';
+    coo.dwell = 0; coo.logKey = null; renderCoo(); renderReports();
+  });
+  function cooMsgOut(text) { const out = $('coo-out'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); return p; }
+  function renderCooCmp(a, b) {
+    const out = $('coo-out'); out.replaceChildren();
+    const gain = b.setsShift - a.setsShift, head = document.createElement('p'); head.className = 'headline';
+    head.textContent = 'With the AI COO: press OEE ' + pct(a.o.O, 1) + ' → ' + pct(b.o.O, 1) + ' (' + (b.o.O >= a.o.O ? '+' : '') + ((b.o.O - a.o.O) * 100).toFixed(1) + ' points), ' + (gain >= 0 ? '+' : '') + fmt(gain) + ' sets a shift.';
+    const tbl = document.createElement('table'); tbl.className = 'tbl cmp';
+    const th = document.createElement('thead'), hr = document.createElement('tr');
+    ['One-week result', 'Without', 'With COO', 'Change'].forEach((t, i) => { const c = document.createElement('th'); c.textContent = t; if (i) c.className = 'n'; hr.appendChild(c); });
+    th.appendChild(hr); tbl.appendChild(th);
+    const tb = document.createElement('tbody');
+    const grp = t => { const tr = document.createElement('tr'); tr.className = 'grp'; const td = document.createElement('td'); td.colSpan = 4; td.textContent = t; tr.appendChild(td); tb.appendChild(tr); };
+    const row = (label, va, vb, f, higher, dfmt) => {
+      const tr = document.createElement('tr'), d = vb - va, better = (higher === null || Math.abs(d) < 1e-9) ? '' : ((d > 0) === higher ? 'better' : 'worse');
+      [label, f(va), f(vb), (d > 0 ? '+' : d < 0 ? '−' : '') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
+      tb.appendChild(tr);
+    };
+    const p1 = v => pct(v, 1), pts = v => (v * 100).toFixed(1) + ' pt', n0 = v => fmt(v);
+    grp('Output');
+    row('Press OEE', a.o.O, b.o.O, p1, true, pts); row('Availability', a.o.A, b.o.A, p1, true, pts);
+    row('Sets per shift', a.setsShift, b.setsShift, n0, true, n0); row('Assembly line availability', a.lineAvail, b.lineAvail, p1, true, pts);
+    grp('Lost minutes per shift');
+    row('Presses broken down', a.lost.Breakdowns, b.lost.Breakdowns, n0, false, n0);
+    row('Presses blocked', a.lost.Blocked, b.lost.Blocked, n0, false, n0); row('Presses in changeover', a.lost.Changeovers, b.lost.Changeovers, n0, false, n0);
+    row('Lines waiting for parts', a.starve, b.starve, n0, false, n0); row('Lines blocked by pallets', a.lineBlk, b.lineBlk, n0, false, n0);
+    grp('Logistics');
+    row('Trucks dispatched in the week', a.trucks, b.trucks, n0, null, n0);
+    row('Warehouse stock change in the week', a.whChange, b.whChange, v => (v > 0 ? '+' : '') + fmt(v), null, n0);
+    grp('COO decisions in the week');
+    [['Breakdowns helped by the toolmaker', 'assist'], ['Repair minutes saved', 'assistMin'], ['Colour changes pulled forward', 'pulled'], ['Colour changes held for assembly', 'deferred'], ['Pallets expedited', 'expedite'], ['Flex-line covers', 'cover'], ['Early trucks', 'trucks']]
+      .forEach(([l, k]) => row(l, a.coo[k], b.coo[k], n0, null, n0));
+    tbl.appendChild(tb);
+    const note = document.createElement('p'); note.className = 'note';
+    note.textContent = 'Both runs simulate 21 shifts from the same starting state with the same breakdowns, using the settings and improvements now in the live simulation. The COO changes no equipment: only who helps on a breakdown, when colour changes happen, the order of pallet moves, when the flex line runs and when trucks are called.'
+      + (PAR.flexLine ? '' : ' Flex-line covers need line 4 to run as a flex line, so apply that improvement to see them.');
+    out.append(head, tbl, note);
+  }
+  $('coo-cmp').addEventListener('click', () => {
+    cooMsgOut('Running the plant twice for a week…'); $('coo-cmp').disabled = true;
+    setTimeout(() => {
+      try { renderCooCmp(runScenario(Object.assign({}, PAR, { coo: false }), 168), runScenario(Object.assign({}, PAR, { coo: true }), 168)); }
+      finally { $('coo-cmp').disabled = false; }
+    }, 30);
+  });
+  // Claude shift handover (only inside Claude, like the CEO's plan)
+  let cooCtl = null;
+  function cooPrompt() {
+    const snap = plantSnapshot();
+    snap.ai_coo = { in_control: PAR.coo, decisions_since_reset: Object.fromEntries(['assist', 'assistMin', 'pulled', 'deferred', 'expedite', 'cover', 'trucks'].map(k => [k, S.coo[k]])),
+      recent_decisions: S.coo.acts.slice(0, 12).map(a => simClock(a.t, false) + ' ' + a.msg),
+      scorecard: Object.fromEntries(Object.entries(cooRows).map(([k, c]) => [c[0].textContent, { target: c[1].textContent, this_shift: c[2].textContent, last_shift: c[3].textContent }])) };
+    return 'You are the AI COO of a mid-size plastic food-container plant (6 base injection presses with in-mould labelling, 4 two-shot lid presses, an AGV loop, 4 assembly lines, a QC release hold, a 1,500-pallet warehouse). '
+      + 'Write the handover for the incoming shift manager from the live digital-twin data below. Base every point on the numbers given and do not invent equipment or data.\n\n'
+      + 'Reply with only JSON in this shape: {"handover": "two or three sentences on how the shift went", "watch": [{"item": "what to watch", "why": "the evidence, citing numbers"}], '
+      + '"actions": [{"action": "short imperative", "owner": "role, e.g. shift manager, maintenance, mould setter, logistics lead, QC", "when": "e.g. first hour"}]}. Give 2 to 4 watch items and 3 to 5 actions.\n\nPlant data:\n' + JSON.stringify(snap);
+  }
+  async function askCoo() {
+    if (!sampleFn) return;
+    cooCtl = new AbortController();
+    const p = cooMsgOut('Writing the shift handover… this can take up to a minute.');
+    $('coo-ask').disabled = true;
+    try {
+      const res = await sampleFn.json(cooPrompt(), { signal: cooCtl.signal, cache: false, onText: () => { p.textContent = 'Writing the handover…'; } });
+      const out = $('coo-out'); out.replaceChildren();
+      if (!res || typeof res.handover !== 'string') { cooMsgOut('The handover did not come back in the expected shape. Try again.'); return; }
+      const h = document.createElement('h3'); h.className = 'ai-h'; h.textContent = 'Shift handover from Claude';
+      const sum = document.createElement('p'); sum.textContent = res.handover; out.append(h, sum);
+      const list = (title, items, f) => {
+        if (!Array.isArray(items) || !items.length) return;
+        const t = document.createElement('h3'); t.className = 'ai-h'; t.textContent = title; const ol = document.createElement('ol');
+        items.slice(0, 6).forEach(it => { const li = document.createElement('li'); const [b, m] = f(it || {}); const bb = document.createElement('b'); bb.textContent = b; const mm = document.createElement('div'); mm.className = 'meta'; mm.textContent = m; li.append(bb, mm); ol.appendChild(li); });
+        out.append(t, ol);
+      };
+      list('Watch', res.watch, it => [String(it.item || ''), String(it.why || '')]);
+      list('Actions', res.actions, it => [String(it.action || ''), [it.owner, it.when].filter(Boolean).map(String).join(' · ')]);
+      cooSay(res.handover.slice(0, 200));
+    } catch (e) {
+      const code = e && e.code, off = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code);
+      cooMsgOut({ cancelled: 'Stopped.', rate_limited: 'Too many requests right now. Try again in a minute.', session_expired: 'Sign in to Claude again, then try.',
+        invalid_json: 'The handover did not come back in the expected format. Try again.', refused: 'Claude declined this request.', empty_completion: 'Claude returned nothing. Try again.' }[code]
+        || (off ? 'Claude is not available for this page here, so the scorecard and decision log are the full handover.' : 'Something went wrong reaching Claude. Try again.'));
+      if (off) $('coo-ask').hidden = true;
+    } finally { $('coo-ask').disabled = false; }
+  }
+  $('coo-ask').addEventListener('click', askCoo);
+
   // --- 3D sync ---
   let craneX = 34;
   function syncScene(dt) {
-    stepCeo(dt);
+    stepCeo(dt); stepCoo(dt);
     S.presses.forEach((p, i) => { const c = LAMP[p.state]; pressLamps[i].color.setHex(c); pressLamps[i].emissive.setHex(c); });
     S.lines.forEach((L, i) => { const c = LAMP[L.state]; lineLamps[i].color.setHex(c); lineLamps[i].emissive.setHex(c); if (running && L.state === 'run' && wrapSpin[i]) wrapSpin[i].rotation.y += dt * 1.6; });
     S.agv.forEach((a, k) => {
@@ -2369,7 +2689,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       return { o, setsShift: S.sets / shifts, lost: Object.fromEntries(L.reasons.map(r => [r.label, r.v / shifts])), lineAvail: lp ? lr / lp : 0,
         scrapShift: S.scrap / shifts, hold: S.hold.length, fl1: S.fl[3].busy / S.t, fl2: S.fl[4].busy / S.t,
         l4standby: (S.lines[3].sbT || 0) / S.t, agvBusy: inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / S.t,
-        whChange: S.wh - 900, trucks: S.trucks, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])), vsm: vsmData() };
+        whChange: S.wh - 900, trucks: S.trucks, starve: (S.stBase + S.stLid) / 60 / shifts, lineBlk: S.lines.reduce((a, l) => a + l.blkT, 0) / 60 / shifts,
+        coo: { assist: S.coo.assist, assistMin: S.coo.assistMin, pulled: S.coo.pulled, deferred: S.coo.deferred, expedite: S.coo.expedite, cover: S.coo.cover, trucks: S.coo.trucks }, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])), vsm: vsmData() };
     } finally { S = keepS; Object.assign(PAR, keepPar); SR.seed(keepSeed); headless = false; }
   }
   function impMsg(text) { const out = $('imp-out'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); }
@@ -2723,7 +3044,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   $('ovl').addEventListener('click', e => { if (e.target === $('ovl')) closeReport(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ovl').hidden) closeReport(); });
   // applied or undone improvements change the baseline: drop cached runs
-  ['imp-run', 'imp-undo'].forEach(id => $(id).addEventListener('click', () => { roiRuns = null; vsmFuture = null; }));
+  ['imp-run', 'imp-undo', 'coo-go'].forEach(id => $(id).addEventListener('click', () => { roiRuns = null; vsmFuture = null; }));
 
   function simFrame(dt) {
     if (running) advance(dt * speed);
