@@ -25,6 +25,7 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 ## What the 3D model does
 
 - **To-scale 3D plant:** every press, assembly station, rack, utility unit, vehicle and person, with views, labels, flow arrows, routes, the hygiene boundary and click-for-details on any machine.
+- **Works on phones:** each panel section folds away under its heading, and on narrow screens all but the first start folded. The live figures sit in one compact row over the model, and area labels start hidden.
 - **Live production simulation:**
   - Presses have breakdowns, changeovers, minor stops and rejects.
   - AGVs run a one-way loop with spacing and queueing.
@@ -38,7 +39,7 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 - **ROI of the improvements:** each improvement is simulated for a week and priced. You get investment, extra sets, net annual benefit, payback and 3-year ROI per change and for the whole package, and every cost and margin assumption is editable.
 - **AI CEO walk-through:** an avatar walks all 12 areas, reads the live data and lists findings.
 - **Planner area check:** the planner scores 10 areas from 0 to 100 against targets, shows a floor heatmap and ranks the weak areas.
-- **AI COO operations control:** hand the shift to an AI COO and it walks to wherever the plant has a problem and takes live decisions in the simulation:
+- **AI COO operations control:** hand the shift to an AI COO and it takes the shortest walkway route to wherever the plant has a problem, entering the hygiene zone only through the changing rooms, and takes live decisions in the simulation:
   - It decides which broken-down press is repaired first, and sends the toolmaker to help, or to start a repair when both technicians are busy.
   - It times colour changes around blocked and surplus periods, and starts one early when the setter would otherwise be double-booked.
   - It expedites full pallets, covers a stopped line with the flex line and calls trucks early.

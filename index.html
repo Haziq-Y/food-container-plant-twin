@@ -66,6 +66,15 @@ h1 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin
 .is-off { display: none !important; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; min-height: 0; }
 .panel h2 { font-family: var(--font-display); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+/* each panel heading is a button that folds its section away */
+.panel h2 .fold { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.panel h2 .fold::after { content: ''; flex: none; width: 6px; height: 6px; margin-right: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 0.15s; }
+.panel h2 .fold:hover { color: var(--fg); }
+.panel h2 .fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.panel section.folded h2 { margin-bottom: 0; }
+.panel section.folded h2 .fold::after { transform: rotate(-45deg); }
+.panel section.folded > :not(h2) { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .panel h2 .fold::after { transition: none; } }
 .views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 button.v { font: 500 13px var(--font-body); color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; cursor: pointer; text-align: left; }
 button.v:hover { border-color: var(--accent); }
@@ -251,6 +260,16 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   .main { grid-template-columns: minmax(0, 1fr); }
   .viewport { height: 62vh; min-height: 340px; }
   .panel { overflow: visible; }
+}
+/* phones: the figures become one compact row over the model that scrolls sideways, and the hint shrinks */
+@media (max-width: 600px) {
+  .kpis { left: 8px; right: 8px; top: 8px; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  .kpis::-webkit-scrollbar { display: none; }
+  .kpi { padding: 3px 6px; min-width: 0; border-radius: 6px; }
+  .kpi .k { font-size: 9px; }
+  .kpi .v { font-size: 12px; }
+  .kpi.hero .v { font-size: 15px; }
+  .hint { left: 8px; bottom: 8px; right: 8px; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; font-size: 11px; padding: 3px 6px; }
 }
 </style>
 </head>
@@ -2505,15 +2524,60 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   $('ceo-stop').addEventListener('click', () => { if (aiCtl) aiCtl.abort(); });
 
   // --- AI COO operations control ---
-  // The COO walks the CEO's route (it follows walkways and crossings) as a loop, taking the shorter way round
-  // to the stop nearest the current problem. Its decisions are made inside the simulation (see cooAct), so the
-  // one-week comparison runs them headless with the same random streams.
+  // The COO walks a map of the plant's walkways and takes the shortest route to the stop nearest the current
+  // problem. Its decisions are made inside the simulation (see cooAct), so the one-week comparison runs them
+  // headless with the same random streams.
   const COO_PLAN_H = 35e6 / 7500, COO_SPEED = 4.5;
-  const COO_ROUTE = CEO_ROUTE.map(w => w.slice()); COO_ROUTE[COO_ROUTE.length - 1] = [COO_HOME[0], COO_HOME[1], 'office'];
-  const cooCum = [0]; let cooLen = 0;
-  COO_ROUTE.forEach((w, i) => { const n = COO_ROUTE[(i + 1) % COO_ROUTE.length]; cooLen += Math.hypot(n[0] - w[0], n[1] - w[1]); if (i < COO_ROUTE.length - 1) cooCum.push(cooLen); });
-  const cooStop = k => COO_ROUTE.findIndex(w => w[2] === k);
-  const coo = { k: COO_ROUTE.length - 1, nx: null, goal: COO_ROUTE.length - 1, hot: null, dwell: 0, box: null, logKey: null };
+  // Walkway map: the CEO's tour (walkways, crossings, aisles clear of racking) as two-way paths, plus the spine
+  // to the changing rooms and the route through them into the hall. The hygiene zone (moulding hall, assembly,
+  // QC lab) is entered only through the changing rooms; its west door and its door to the release hold are exits.
+  const WALK = (() => {
+    const nodes = [], adj = [];
+    const node = p => {
+      let i = nodes.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.35);
+      if (i < 0) { i = nodes.length; nodes.push([p[0], p[1]]); adj.push([]); }
+      return i;
+    };
+    const link = (a, b, oneWay) => {
+      const i = node(a), j = node(b); if (i === j) return;
+      const d = Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]);
+      adj[i].push([j, d]); if (!oneWay) adj[j].push([i, d]);
+    };
+    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.35;
+    const EXITS = [[[27, 15.2], [23.5, 15.2]], [[101.5, 17.2], [106.5, 17.2]]];
+    const tour = CEO_ROUTE.map(w => w.slice()); tour[tour.length - 1] = [COO_HOME[0], COO_HOME[1], 'office'];
+    for (let k = 0; k < tour.length - 1; k++) {
+      const a = tour[k], b = tour[k + 1];
+      if (!EXITS.some(([p, q]) => (near(a, p) && near(b, q)) || (near(a, q) && near(b, p)))) link(a, b);
+    }
+    EXITS.forEach(([p, q]) => link(p, q, true));
+    // spine east to the changing rooms, round the lockers, past the handwash, through the hall door, then
+    // between lid presses L3 and L4 to the operators' walkway
+    const IN = [[68.5, 41.5], [78.5, 41.5], [78.5, 39.6], [83, 38.6], [83, 28.4], [80.3, 28.4], [80.3, 26.6], [76.25, 26.6], [76.25, 25.2], [76.25, 15.2], [80, 15.2]];
+    for (let k = 0; k < IN.length - 1; k++) link(IN[k], IN[k + 1]);
+    link([76.25, 15.2], [63, 15.2]);
+    const stops = {}; tour.forEach(w => { if (w[2]) stops[w[2]] = node(w); });
+    return { nodes, adj, node, stops };
+  })();
+  // shortest route between two walkway points (node ids), as the list of nodes to walk to
+  function walkRoute(from, to) {
+    const n = WALK.nodes.length, dist = new Array(n).fill(Infinity), prev = new Array(n).fill(-1), done = new Array(n).fill(false);
+    dist[from] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0 || u === to) break;
+      done[u] = true;
+      for (const [v, w] of WALK.adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+    }
+    if (dist[to] === Infinity) return [];
+    const out = []; for (let v = to; v !== from; v = prev[v]) out.unshift(v);
+    return out;
+  }
+  const cooStopXZ = k => WALK.nodes[WALK.stops[k]];
+  const COO_HOME_N = WALK.stops.office;
+  // node: the walkway point the COO is at or last passed; path: the points still to walk; goal: where it is going
+  const coo = { node: COO_HOME_N, path: [], goal: COO_HOME_N, hot: null, dwell: 0, box: null, logKey: null };
   const pressWord = p => p.d.name + (p.d.base ? ' (base)' : ' (lid)');
   // a change that rounds to zero is shown as 0, with no sign or colour
   const zeroish = s => /^0(\.0+)?( pt)?$/.test(String(s));
@@ -2552,23 +2616,26 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     OM.ring.emissiveIntensity = PAR.coo ? 0.6 + 0.4 * Math.sin(performance.now() / 260) : 0.25;
     // choose where to go: on arrival after a short dwell, or straight away when off duty
     coo.dwell -= dt;
-    if (!PAR.coo) { if (coo.hot) { coo.hot = null; cooBox(null); cooSay(''); } coo.goal = COO_ROUTE.length - 1; }
-    else if (coo.nx === null && coo.k === coo.goal && coo.dwell <= 0) {
-      const h = cooHot(); coo.hot = h; coo.goal = cooStop(h.key); coo.dwell = 4; cooBox(cooTarget(h));
+    const goTo = n => { coo.goal = n; coo.path = n === coo.node ? [] : walkRoute(coo.node, n); };
+    if (!PAR.coo) {
+      if (coo.hot) { coo.hot = null; cooBox(null); cooSay(''); }
+      if (coo.goal !== COO_HOME_N && !coo.path.length) goTo(COO_HOME_N);
+      else if (coo.goal !== COO_HOME_N) { coo.goal = COO_HOME_N; coo.path = coo.path.slice(0, 1); } // finish this stretch, then head home
+    } else if (!coo.path.length && coo.dwell <= 0) {
+      const h = cooHot(); coo.hot = h; coo.dwell = 4; cooBox(cooTarget(h)); goTo(WALK.stops[h.key]);
     }
     // a decision taken in the last 7 s is shown in the bubble; otherwise the problem being looked at
     if (PAR.coo) {
       const a = S.coo.acts[0], fresh = a && performance.now() - a.real < 7000;
-      cooSay(fresh ? a.msg + '.' : coo.hot ? (coo.k === coo.goal && coo.nx === null ? coo.hot.why : 'Heading to ' + STOP_NAME[coo.hot.key].toLowerCase() + '.') : '');
+      cooSay(fresh ? a.msg + '.' : coo.hot ? (!coo.path.length ? coo.hot.why : 'Heading to ' + STOP_NAME[coo.hot.key].toLowerCase() + '.') : '');
     }
-    if (coo.nx === null) {
-      if (coo.k === coo.goal) { pose3(0, dt); return; }
-      const n = COO_ROUTE.length, fwd = ((cooCum[coo.goal] - cooCum[coo.k]) % cooLen + cooLen) % cooLen;
-      coo.nx = (coo.k + (fwd <= cooLen - fwd ? 1 : -1) + n) % n;
+    if (!coo.path.length) {
+      if (coo.node !== coo.goal) goTo(coo.goal); // e.g. heading home after the last stretch
+      if (!coo.path.length) { pose3(0, dt); return; }
     }
-    const wp = COO_ROUTE[coo.nx], dx = wp[0] - g.position.x, dz = wp[1] - g.position.z, d = Math.hypot(dx, dz), stepLen = COO_SPEED * dt;
+    const wp = WALK.nodes[coo.path[0]], dx = wp[0] - g.position.x, dz = wp[1] - g.position.z, d = Math.hypot(dx, dz), stepLen = COO_SPEED * dt;
     if (d > stepLen) { g.position.x += dx / d * stepLen; g.position.z += dz / d * stepLen; g.rotation.y = Math.atan2(dx, dz); pose3(1, dt); }
-    else { g.position.x = wp[0]; g.position.z = wp[1]; coo.k = coo.nx; coo.nx = null; if (coo.k === coo.goal) coo.dwell = 4; }
+    else { g.position.x = wp[0]; g.position.z = wp[1]; coo.node = coo.path.shift(); if (!coo.path.length) coo.dwell = 4; }
     if ($('coo-follow').checked && !ceo.active && !pa.active && !tween) {
       const tx = g.position.x - 63, tz = g.position.z - 36, k = Math.min(1, dt * 2.5);
       const ddx = (tx - controls.target.x) * k, ddz = (tz - controls.target.z) * k;
@@ -2619,7 +2686,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       const tm = document.createElement('time'); tm.textContent = simClock(a.t, false);
       const m = document.createElement('span'); m.textContent = a.msg + '.';
       li.append(tm, m);
-      const go = () => { const w = COO_ROUTE[cooStop(a.key)]; fly([w[0] - 63 + 10, 16, w[1] - 36 + 14], [w[0] - 63, 0, w[1] - 36]); setViewPressed(null); const t = cooTarget(a); if (t) select(t); };
+      const go = () => { const w = cooStopXZ(a.key); fly([w[0] - 63 + 10, 16, w[1] - 36 + 14], [w[0] - 63, 0, w[1] - 36]); setViewPressed(null); const t = cooTarget(a); if (t) select(t); };
       li.addEventListener('click', go); li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       ol.appendChild(li);
     });
@@ -2967,6 +3034,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   }
   function testPlanner() {
     pickImps(plannerPicks());
+    unfold($('imp-list'));
     $('imp-list').closest('.improve').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
     $('imp-run').click();
   }
@@ -3226,6 +3294,24 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     syncScene(dt);
     uiAcc += dt; if (uiAcc > 0.25) { uiAcc = 0; renderUI(); }
   }
+
+  // ---------- panel folding and phone defaults ----------
+  // Each panel heading becomes a button that folds its section. On narrow screens, where the panel sits under
+  // the model, every section but the first starts folded.
+  const narrowPanel = window.matchMedia('(max-width: 860px)').matches;
+  document.querySelectorAll('.panel > section').forEach((sec, i) => {
+    const h = sec.querySelector(':scope > h2'); if (!h) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'fold'; b.textContent = h.textContent;
+    h.replaceChildren(b);
+    const set = open => { sec.classList.toggle('folded', !open); b.setAttribute('aria-expanded', String(open)); };
+    b.addEventListener('click', () => set(sec.classList.contains('folded')));
+    set(!narrowPanel || i === 0);
+  });
+  // opens the folded section holding an element, before code scrolls to it
+  function unfold(el) { const sec = el && el.closest('.panel > section'); if (sec && sec.classList.contains('folded')) sec.querySelector('.fold').click(); }
+  // phones: area labels start hidden because they crowd a small view (Show turns them back on); touch wording for the hint
+  if (window.matchMedia('(max-width: 600px)').matches) { $('t-labels').checked = false; labelObjs.forEach(o => o.element.classList.add('is-off')); }
+  if (window.matchMedia('(pointer: coarse)').matches) $('hint').textContent = 'Drag to orbit · pinch to zoom · tap a machine for details';
   resetSim();
 
   // ---------- resize and loop ----------
