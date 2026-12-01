@@ -343,7 +343,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
           <button class="act" id="coo-go" type="button">Hand operations to the AI COO</button>
           <label class="chkl" for="coo-follow"><input type="checkbox" id="coo-follow"> Follow with camera</label>
         </div>
-        <p class="note" id="coo-status">The AI COO runs the shift: it walks to wherever the plant has a problem and takes live operating decisions. It sends the toolmaker to help on breakdowns, pulls colour changes forward into blocked or surplus time, holds changes while assembly is short of parts, expedites full pallets, covers a stopped line with the flex line and calls trucks early when the racking fills. Every decision is logged.</p>
+        <p class="note" id="coo-status">The AI COO runs the shift: it walks to wherever the plant has a problem and takes live operating decisions. It decides which broken-down press is repaired first when the technicians are busy, sends the toolmaker to help or stand in on breakdowns, starts a colour change early when the setter would otherwise be double-booked, pulls changes forward into blocked or surplus time, holds changes while assembly is short of parts, expedites full pallets, covers a stopped line with the flex line and calls trucks early when the racking fills. Every decision is logged.</p>
         <h3 class="ai-h">Shift scorecard</h3>
         <table class="tbl" id="coo-tbl">
           <thead><tr><th>Measure</th><th class="n">Target</th><th class="n">This shift</th><th class="n">Last shift</th></tr></thead>
@@ -425,6 +425,14 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
         </table>
       </section>
       <section>
+        <h2>Maintenance and setting crews</h2>
+        <table class="tbl" id="crew-tbl">
+          <thead><tr><th>Person</th><th>Doing</th><th class="n">Busy</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note" id="crew-note"></p>
+      </section>
+      <section>
         <h2>Flow and buffers</h2>
         <div class="buf" id="buf"></div>
       </section>
@@ -441,7 +449,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
         <label class="sl" for="s-perf"><span>Cycle speed vs ideal <output id="o-perf"></output></span><input type="range" id="s-perf" min="80" max="100" step="1" value="93"></label>
         <label class="sl" for="s-rej"><span>Reject rate <output id="o-rej"></output></span><input type="range" id="s-rej" min="0" max="8" step="0.5" value="2"></label>
         <label class="sl" for="s-agv"><span>AGVs in service <output id="o-agv"></output></span><input type="range" id="s-agv" min="1" max="3" step="1" value="2"></label>
-        <p class="note">Base presses: 4 cavities at 15 s ideal. Lid presses: 4 cavities at 10 s. Assembly lines run up to 1,700 sets/h. AGVs carry 192 bases a trip (two tote stacks) at 1 m/s, with 45 s to load and 45 s to unload. Pallets hold 960 sets; a reach truck takes each one from the line pick-up to the release hold, and after 4 h another puts it away in the racking. A truck arrives every 4 h and a third reach truck loads it. On the goods-in side, forklifts unload a 16-pallet delivery every 8 h and take an octabin to the tipping station every 2.5 h. Forklifts drive at 2 m/s and take 20 s to lift or set down. A line stops if two pallets wait at its pick-up. Real time runs one simulated second per second, and the sim clock reads the actual time when each run starts. Each run starts with a 24-hour warm-up (three shifts), so the shift report and trend have history straight away; "since reset" figures include it. Try 1 AGV to see the base presses block.</p>
+        <label class="sl" for="s-techs"><span>Maintenance technicians on shift <output id="o-techs"></output></span><input type="range" id="s-techs" min="1" max="3" step="1" value="2"></label>
+        <p class="note">Base presses: 4 cavities at 15 s ideal. Lid presses: 4 cavities at 10 s. Assembly lines run up to 1,700 sets/h. AGVs carry 192 bases a trip (two tote stacks) at 1 m/s, with 45 s to load and 45 s to unload. Pallets hold 960 sets; a reach truck takes each one from the line pick-up to the release hold, and after 4 h another puts it away in the racking. A truck arrives every 4 h and a third reach truck loads it. On the goods-in side, forklifts unload a 16-pallet delivery every 8 h and take an octabin to the tipping station every 2.5 h. Forklifts drive at 2 m/s and take 20 s to lift or set down. A line stops if two pallets wait at its pick-up. Real time runs one simulated second per second, and the sim clock reads the actual time when each run starts. Each run starts with a 24-hour warm-up (three shifts), so the shift report and trend have history straight away; "since reset" figures include it. Try 1 AGV to see the base presses block. Each shift has two maintenance technicians and one mould setter, who works with the one crane. A press that breaks down while both technicians are busy waits for one. A press whose colour change is due while the setter is busy keeps running its current job for up to an hour, then stops and waits. Waiting presses flash their lamp. Try 1 technician to see breakdowns queue.</p>
       </section>
       <section>
         <h2>Events</h2>
@@ -1145,10 +1154,19 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   }
   worker('QC technician', 'QC lab', 'Takes hourly samples from the lines and runs dimension, leak, seal and label tests.', true,
     [[90.5, 22.2, 8], [95, 22.2, 6], [99.8, 21.3, 5], [93.4, 17.2, 6]]);
-  const tech = worker('Maintenance technician', 'Mould shop and moulding hall', 'Walks to any press that breaks down and stays until it runs again.', true, [[63, 33.5, 0]],
-    () => { const p = S.presses.find(q => q.state === 'down'); return viaCross(tech, viaDoor(tech, p ? [p.d.x + (p.d.base ? 2 : -2), p.d.base ? 6.6 : 17.6] : [63, 33.5], 59.2)); });
-  const setter = worker('Mould setter', 'Mould store and moulding hall', 'Walks to a press during a colour or mould change and works with the crane.', true, [[45, 31.5, 0]],
-    () => { const p = S.presses.find(q => q.state === 'co'); return viaCross(setter, viaDoor(setter, p ? [p.d.x + (p.d.base ? -2 : 2), p.d.base ? 6.6 : 17.6] : [45, 31.5], 45)); });
+  // Maintenance crew: two technicians on each shift (the scenario slider sets one to three). Each walks to the press
+  // it is repairing and back to the mould shop; a press that breaks down while all of them are busy waits.
+  const TECH_HOME = [[63, 33.5], [61.6, 33.5], [64.4, 33.5]];
+  const techW = TECH_HOME.map((hm, k) => {
+    const w = worker('Maintenance technician ' + (k + 1), 'Mould shop and moulding hall',
+      (k < 2 ? 'One of the two maintenance technicians on each shift.' : 'Third maintenance technician, on shift only when the scenario sets three.')
+      + ' Walks to a broken-down press when free and stays until it runs again. A press that breaks down while every technician is busy waits, and its lamp flashes.', true, [[hm[0], hm[1], 0]],
+      () => { const i = S.techs[k].at, p = i === null ? null : S.presses[i]; return viaCross(w, viaDoor(w, p ? [p.d.x + (p.d.base ? 2 : -2), p.d.base ? 6.6 : 17.6] : hm, 59.2)); });
+    return w;
+  });
+  // one mould setter, who works with the one crane: one colour or mould change at a time
+  const setter = worker('Mould setter', 'Mould store and moulding hall', 'The one mould setter on each shift. Does every colour or mould change with the crane, one at a time. A press whose change is due while the setter is busy keeps running for up to an hour, then stops and waits, and its lamp flashes.', true, [[45, 31.5, 0]],
+    () => { const p = S.setter.at === null ? null : S.presses[S.setter.at]; return viaCross(setter, viaDoor(setter, p ? [p.d.x + (p.d.base ? -2 : 2), p.d.base ? 6.6 : 17.6] : [45, 31.5], 45)); });
   worker('Goods-in inspector', 'Incoming store', 'Checks deliveries, supplier certificates and food-contact declarations.', false, [[19.5, 65.4, 10], [16, 66.6, 6], [19.5, 65.4, 6], [21.5, 60, 3]]);
   worker('Dispatch clerk', 'Finished goods warehouse', 'Checks pallet labels and paperwork at the dispatch docks.', false, [[86, 70.4, 8], [100, 70.4, 5], [121, 70.4, 6], [100, 70.4, 4]]);
   // when the AI COO sends the toolmaker to help on a breakdown, they walk to that press, then back to the mould shop
@@ -1200,7 +1218,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 8, 48), OM.ring); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   }
   const COO_HOME = [61.6, 58];
-  const cooG = machine('AI COO', 'Runs the shift on the floor', 'Digital AI COO. Hand operations to it and it walks to wherever the plant has a problem, takes live operating decisions (breakdown help, colour-change timing, pallet priority, flex-line cover, early trucks), keeps a shift scorecard and writes a handover at every shift change.',
+  const cooG = machine('AI COO', 'Runs the shift on the floor', 'Digital AI COO. Hand operations to it and it walks to wherever the plant has a problem, takes live operating decisions (repair priority, breakdown help, colour-change timing, pallet priority, flex-line cover, early trucks), keeps a shift scorecard and writes a handover at every shift change.',
     COO_HOME[0], COO_HOME[1], Math.PI, g => cooBody(g), 'People');
   const cooEl = document.createElement('div'); cooEl.className = 'ceo-bubble coo';
   const cooNm = document.createElement('b'); cooNm.textContent = 'AI COO';
@@ -1378,7 +1396,11 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   // holdH: QC release hold in hours; cbMerge: one goods-in forklift does both jobs
   // truckH: hours between dispatch trucks; flexLine: line 4 only runs when the base and lid buffers are full
   // coo: the AI COO runs day-to-day operations (live decisions, see cooAct and the AI COO section)
-  const PAR = { mtbf: 8, mttr: 30, coEvery: 16, coLen: 45, perf: 93, rej: 2, agvN: 2, holdH: 4, cbMerge: false, truckH: 4, flexLine: false, coo: false };
+  // techs: maintenance technicians on each shift (repairs wait when they are all busy, see dispatchCrews)
+  const PAR = { mtbf: 8, mttr: 30, coEvery: 16, coLen: 45, perf: 93, rej: 2, agvN: 2, holdH: 4, cbMerge: false, truckH: 4, flexLine: false, coo: false, techs: 2 };
+  // One mould setter works with the one crane, so one colour or mould change at a time. A press whose change is due
+  // keeps running its current job for up to CO_OVERRUN seconds while the setter is busy, then stops and waits.
+  const CO_OVERRUN = 3600;
   const STATION_CAP = 576, AGV_LOAD = 192, BASE_CAP = 12000, LID_CAP = 12000, LINE_RATE = 1700, PALLET = 960, WH_CAP = 1500, TRUCK = 22;
   const STATE_TXT = { run: 'Running', down: 'Breakdown', co: 'Changeover', blk: 'Blocked', starved: 'Starved', standby: 'Standby' };
   const LAMP = { run: 0x2fb35a, down: 0xe0413a, co: 0xf0a020, blk: 0x8a96a3, starved: 0x8a96a3, standby: 0x4f8fe0 };
@@ -1404,7 +1426,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       // each press and line draws its breakdowns from its own random stream, so a what-if run sees the same failures
       presses: pressDefs.map((d, i) => { const rg = makeRng(7001 + i * 7919);
         return { d, rg, state: 'run', timer: 0, prog: SR.r(), total: 0, good: 0, runT: 0, downT: 0, coT: 0, blkT: 0,
-          fail: expoR(rg, PAR.mtbf * 3600), co: rg() * PAR.coEvery * 3600, perf: PAR.perf / 100 }; }),
+          fail: expoR(rg, PAR.mtbf * 3600), co: rg() * PAR.coEvery * 3600, perf: PAR.perf / 100,
+          // work: repair time left for one person (s); fix: who is repairing ({ techs, tool }) or null while waiting
+          // coDue: when the due change asked for the setter; over: time run past it; setOn: the setter is doing the change
+          work: 0, fix: null, downAt: 0, waitLog: false, coDue: null, over: 0, setOn: false }; }),
       station: [0, 0, 0, 0, 0, 0], baseBuf: 3000, lidBuf: 3000,
       lines: [0, 1, 2, 3].map(i => { const rg = makeRng(90001 + i * 104729);
         return { rg, state: 'run', timer: 0, prog: 0, sets: 0, runT: 0, downT: 0, stT: 0, blkT: 0, pal: SR.r() * PALLET, waiting: 0, fail: expoR(rg, 12 * 3600) }; }),
@@ -1413,7 +1438,9 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       hold: [], holdRes: new Set(), wh: 900, shipped: 0, scrap: 0, sets: 0, samples: [[0, 0]], events: [],
       nextTruck: 3 * 3600, truck: null, trucks: 0, nextDelivery: 3600, delivery: null, nextOcta: 1800, octa: 0, putPending: 0,
       fl: FLEET.map(F => ({ pos: F.home.slice(), head: 0, q: [], task: null, phase: 'idle', path: [], pi: 0, timer: 0, loaded: false, busy: 0, moves: 0 })),
-      coo: { pulled: 0, deferred: 0, expedite: 0, cover: 0, trucks: 0, assist: 0, assistP: null, assistMin: 0, acts: [] },
+      techs: [0, 1, 2].map(k => ({ k, at: null, busy: 0 })), setter: { at: null, busy: 0 },
+      crew: { bd: 0, bdWaited: 0, techWait: 0, co: 0, coLate: 0, coStopped: 0, setWait: 0, overrun: 0 },
+      coo: { pulled: 0, deferred: 0, expedite: 0, cover: 0, trucks: 0, assist: 0, assistP: null, assistMin: 0, prio: 0, standIn: 0, spread: 0, acts: [] },
       start: Date.now()
     };
   }
@@ -1528,7 +1555,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   const COO_BLK_MIN = 5, COO_PULL_H = 4, COO_SHORT = 1500, COO_SURPLUS = 8000, COO_ASSIST = 0.75;
   function cooPull(p, i, why) {
     const early = p.co;
-    p.state = 'co'; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; p.cooDef = 0; S.coo.pulled++; S.coCount++;
+    S.coo.pulled++; startChange(p);
     cooAct('Pulled ' + p.d.name + "'s colour change forward by " + (early / 3600).toFixed(1) + ' h ' + why, p.d.base ? 'base' : 'lid', i);
   }
   function cooAct(msg, key, press, line) {
@@ -1537,10 +1564,105 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     log('AI COO: ' + msg, 'good');
   }
 
+  // --- shared crews: maintenance technicians, and one mould setter who works with the one crane ---
+  // A press that breaks down waits until someone is free to repair it. Two people on one repair (a technician and
+  // the toolmaker) finish it a quarter sooner.
+  const crewRate = fx => (fx.techs.length + (fx.tool ? 1 : 0) >= 2 ? 1 / COO_ASSIST : 1);
+  const partNeed = p => (p.d.base ? S.baseBuf : S.lidBuf);
+  const partWord = p => (p.d.base ? ' bases' : ' lids');
+  function endRepair(p) {
+    p.fix.techs.forEach(k => { S.techs[k].at = null; });
+    if (p.fix.tool) S.coo.assistP = null;
+    p.fix = null; p.state = 'run';
+  }
+  function startChange(p) {
+    if (p.coDue !== null && S.t - p.coDue > 60) S.crew.coLate++;
+    p.state = 'co'; p.setOn = true; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; p.coDue = null; p.over = 0; p.cooDef = 0;
+    S.setter.at = S.presses.indexOf(p); S.coCount++; S.crew.co++;
+    log(p.d.name + ' colour or mould change, ' + PAR.coLen + ' min', 'warn');
+  }
+  // the setter is free and no change is waiting for them
+  const setterFree = () => S.setter.at === null && !S.presses.some(q => q.coDue !== null);
+  function dispatchCrews() {
+    const waiting = S.presses.filter(p => p.state === 'down' && !p.fix);
+    if (waiting.length) {
+      const free = S.techs.slice(0, PAR.techs).filter(t => t.at === null);
+      let order = waiting.slice().sort((a, b) => a.downAt - b.downAt); // first come, first served
+      // AI COO: when more presses wait than there are free hands, repair first the press making the part
+      // assembly is shortest of, and the quicker repair when that is level
+      // the toolmaker counts as a free pair of hands when idle, or when only helping a technician on another repair
+      const toolHelping = () => S.coo.assistP !== null && S.presses[S.coo.assistP].fix && S.presses[S.coo.assistP].fix.techs.length > 0;
+      const hands = free.length + (PAR.coo && (S.coo.assistP === null || toolHelping()) ? 1 : 0);
+      if (PAR.coo && hands > 0 && order.length > hands) {
+        const pri = order.slice().sort((a, b) => partNeed(a) - partNeed(b) || a.work - b.work);
+        if (pri[0] !== order[0]) {
+          S.coo.prio++;
+          cooAct('Repair ' + pri[0].d.name + ' before ' + order[0].d.name + ', which broke down first: assembly has only ' + fmt(partNeed(pri[0])) + partWord(pri[0]) + ' waiting', pri[0].d.base ? 'base' : 'lid', S.presses.indexOf(pri[0]));
+        }
+        order = pri;
+      }
+      for (const p of order) {
+        const i = S.presses.indexOf(p), t = free.shift();
+        let tool = PAR.coo && S.coo.assistP === null, moved = null;
+        // AI COO: no technician free, but the toolmaker is only helping on another repair: move them to start this one
+        if (!t && !tool && PAR.coo && toolHelping()) {
+          moved = S.presses[S.coo.assistP]; moved.fix.tool = false; S.coo.assistP = null; tool = true;
+          S.coo.assistMin -= moved.work / 60 * (1 - COO_ASSIST); // that repair goes back to one person for the rest
+        }
+        if (!t && !tool) {
+          if (!p.waitLog) { p.waitLog = true; log(p.d.name + ' waits for a technician: ' + (PAR.techs > 1 ? 'all ' + PAR.techs + ' are busy' : 'the technician is busy'), 'warn'); }
+          continue;
+        }
+        if (S.t - p.downAt > 60) S.crew.bdWaited++;
+        p.fix = { techs: t ? [t.k] : [], tool: false }; p.waitLog = false;
+        if (t) t.at = i;
+        // AI COO: the toolmaker joins the technician (a quarter quicker), or starts the repair when no technician is free
+        if (tool) {
+          p.fix.tool = true; S.coo.assistP = i; S.coo.assist++;
+          if (t) {
+            const m = p.work / 60, saved = m * (1 - COO_ASSIST); S.coo.assistMin += saved;
+            cooAct('Sent the toolmaker to help repair ' + p.d.name + ': about ' + Math.round(m) + ' min cut to ' + Math.round(m - saved), p.d.base ? 'base' : 'lid', i);
+          } else {
+            S.coo.standIn++;
+            cooAct(moved ? 'Moved the toolmaker from helping on ' + moved.d.name + ' to start the repair on ' + p.d.name + ', so it does not wait for a technician'
+              : 'No technician free: sent the toolmaker to start the repair on ' + p.d.name, p.d.base ? 'base' : 'lid', i);
+          }
+        }
+      }
+    }
+    // the setter goes to presses that have stopped first, then to the change that has been due longest
+    if (S.setter.at === null) {
+      const due = S.presses.filter(p => p.coDue !== null && p.state !== 'down');
+      if (due.length) { due.sort((a, b) => (b.state === 'co') - (a.state === 'co') || a.coDue - b.coDue); startChange(due[0]); }
+      else if (PAR.coo) cooSpread();
+    }
+  }
+  // AI COO: with the setter free, start a change due within one change length now if the next change is due
+  // before the setter would finish it, so the setter is free for that one on time
+  function cooSpread() {
+    const up = S.presses.filter(p => (p.state === 'run' || p.state === 'blk') && p.coDue === null).sort((a, b) => a.co - b.co);
+    if (up.length < 2) return;
+    const a = up[0], b = up[1], len = PAR.coLen * 60;
+    if (a.co > len || b.co - a.co >= len || partNeed(a) < COO_SHORT) return;
+    S.coo.spread++;
+    cooAct('Started ' + a.d.name + "'s colour change " + Math.max(1, Math.round(a.co / 60)) + ' min early, so the setter is free for ' + b.d.name + ' on time', a.d.base ? 'base' : 'lid', S.presses.indexOf(a));
+    startChange(a);
+  }
+
   function stepPress(p, i, h) {
-    if (p.state === 'down' || p.state === 'co') {
-      p.timer -= h; if (p.state === 'down') p.downT += h; else p.coT += h;
-      if (p.timer <= 0) { p.state = 'run'; if (S.coo.assistP === i) S.coo.assistP = null; }
+    if (p.state === 'down') {
+      p.downT += h;
+      if (!p.fix) { S.crew.techWait += h; return; } // waiting for a technician
+      p.fix.techs.forEach(k => { S.techs[k].busy += h; });
+      p.work -= h * crewRate(p.fix);
+      if (p.work <= 0) endRepair(p);
+      return;
+    }
+    if (p.state === 'co') {
+      p.coT += h;
+      if (!p.setOn) { S.crew.setWait += h; return; } // stopped, waiting for the setter and the crane
+      S.setter.busy += h; p.timer -= h;
+      if (p.timer <= 0) { p.state = 'run'; p.setOn = false; S.setter.at = null; }
       return;
     }
     const base = p.d.base;
@@ -1552,34 +1674,35 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       p.state = 'blk'; p.blkT += h;
       // AI COO: a press that has been blocked for a while and is due a colour change within COO_PULL_H hours
       // does the change now, while it cannot make parts anyway. One change at a time: there is one setter and one crane.
-      if (PAR.coo && S.t - p.blkSince >= COO_BLK_MIN * 60 && p.co < COO_PULL_H * 3600 && !S.presses.some(q => q.state === 'co'))
+      if (PAR.coo && S.t - p.blkSince >= COO_BLK_MIN * 60 && p.co < COO_PULL_H * 3600 && setterFree())
         cooPull(p, i, 'into blocked time (' + (base ? 'tote station full' : 'lid buffer full') + ')');
       return;
     }
     // AI COO: a change due soon is done now while assembly has a surplus of this part and is short of the other one,
     // so the lost parts would only have added to stock
     if (PAR.coo && p.co > 0 && p.co < COO_PULL_H * 3600 && (base ? S.baseBuf > COO_SURPLUS && S.lidBuf < COO_SURPLUS / 2 : S.lidBuf > COO_SURPLUS && S.baseBuf < COO_SURPLUS / 2)
-      && !S.presses.some(q => q.state === 'co')) { cooPull(p, i, 'while assembly has ' + fmt(base ? S.baseBuf : S.lidBuf) + (base ? ' bases' : ' lids') + ' in stock'); return; }
+      && setterFree()) { cooPull(p, i, 'while assembly has ' + fmt(base ? S.baseBuf : S.lidBuf) + (base ? ' bases' : ' lids') + ' in stock'); return; }
     p.state = 'run'; p.runT += h; p.fail -= h; p.co -= h;
     if (p.fail <= 0) {
-      let d = Math.max(5, expoR(p.rg, PAR.mttr)); p.state = 'down'; p.fail = expoR(p.rg, PAR.mtbf * 3600);
-      log(p.d.name + ' breakdown, ' + Math.round(d) + ' min to repair', 'bad');
-      // AI COO: send the toolmaker as a second pair of hands when they are free (one breakdown at a time)
-      if (PAR.coo && S.coo.assistP === null) {
-        const d2 = d * COO_ASSIST; S.coo.assistP = i; S.coo.assist++; S.coo.assistMin += d - d2;
-        cooAct('Sent the toolmaker to help repair ' + p.d.name + ': repair cut from ' + Math.round(d) + ' to ' + Math.round(d2) + ' min', base ? 'base' : 'lid', i); d = d2;
-      }
-      p.timer = d * 60; return;
+      // the repair needs someone: dispatchCrews sends a free technician (and, under the AI COO, the toolmaker)
+      p.state = 'down'; p.work = Math.max(5, expoR(p.rg, PAR.mttr)) * 60; p.fail = expoR(p.rg, PAR.mtbf * 3600);
+      p.fix = null; p.downAt = S.t; S.crew.bd++;
+      log(p.d.name + ' breakdown, about ' + Math.round(p.work / 60) + ' min to repair', 'bad'); return;
     }
     // AI COO: hold a due change for 30 min (twice at most) while assembly is short of the part this press makes
-    if (p.co <= 0 && PAR.coo && (p.cooDef || 0) < 2 && (base ? S.baseBuf < COO_SHORT && S.baseBuf <= S.lidBuf : S.lidBuf < COO_SHORT && S.lidBuf <= S.baseBuf)) {
+    if (p.co <= 0 && p.coDue === null && PAR.coo && (p.cooDef || 0) < 2 && (base ? S.baseBuf < COO_SHORT && S.baseBuf <= S.lidBuf : S.lidBuf < COO_SHORT && S.lidBuf <= S.baseBuf)) {
       p.co = 1800; p.cooDef = (p.cooDef || 0) + 1; S.coo.deferred++;
       cooAct('Held ' + p.d.name + "'s colour change for 30 min: assembly has only " + fmt(base ? S.baseBuf : S.lidBuf) + (base ? ' bases' : ' lids') + ' waiting', base ? 'base' : 'lid', i);
     }
-    if (p.co <= 0) {
-      p.cooDef = 0;
-      p.state = 'co'; p.timer = PAR.coLen * 60; p.co = PAR.coEvery * 3600; S.coCount++;
-      log(p.d.name + ' colour or mould change, ' + PAR.coLen + ' min', 'warn'); return;
+    // the change is due: it asks for the setter (dispatchCrews starts it). Until the setter comes, the press keeps
+    // running its current job, for up to CO_OVERRUN; then it stops and waits.
+    if (p.co <= 0 && p.coDue === null) p.coDue = S.t;
+    if (p.coDue !== null && p.coDue < S.t) {
+      p.over += h; S.crew.overrun += h;
+      if (p.over >= CO_OVERRUN) {
+        p.state = 'co'; p.setOn = false; S.crew.coStopped++;
+        log(p.d.name + ' stopped: its colour change is an hour overdue and the setter is busy', 'warn'); return;
+      }
     }
     p.prog += h * p.perf / p.d.ideal;
     while (p.prog >= 1) {
@@ -1663,6 +1786,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   function step(h) {
     S.t += h;
     S.presses.forEach((p, i) => stepPress(p, i, h));
+    dispatchCrews();
     S.agv.forEach((a, k) => stepAgv(a, k, h));
     S.lines.forEach((L, i) => stepLine(L, i, h));
     logistics();
@@ -1722,7 +1846,9 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   // --- UI ---
   const pct = (v, d) => (v * 100).toFixed(d === undefined ? 0 : d) + '%';
   const fmt = v => Math.round(v).toLocaleString('en-GB');
-  function chip(el, st) { el.className = 'chip st-' + st; el.replaceChildren(document.createElement('i'), document.createTextNode(STATE_TXT[st])); }
+  // a press that is stopped waiting for a technician or for the setter
+  function pressWait(p) { return p.state === 'down' && !p.fix ? 'Awaiting repair' : p.state === 'co' && !p.setOn ? 'Awaiting setter' : ''; }
+  function chip(el, st, txt) { el.className = 'chip st-' + st; el.replaceChildren(document.createElement('i'), document.createTextNode(txt || STATE_TXT[st])); }
   const pressRows = pressDefs.map((d, i) => {
     const tr = document.createElement('tr'); const cells = [0, 1, 2, 3, 4, 5].map(() => document.createElement('td'));
     cells[0].textContent = d.name; [2, 3, 4, 5].forEach(c => cells[c].className = 'n'); cells[5].style.fontWeight = '600';
@@ -1744,6 +1870,26 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     tr.append(...cells); tr.addEventListener('click', () => select(F.g)); $('fl-tbl').tBodies[0].appendChild(tr);
     return cells;
   });
+  // maintenance technicians, the setter (with the crane) and the toolmaker, who helps when the AI COO runs the shift
+  const crewRows = ['Technician 1', 'Technician 2', 'Technician 3', 'Setter and crane', 'Toolmaker'].map((n, k) => {
+    const tr = document.createElement('tr'), c = [0, 1, 2].map(() => document.createElement('td'));
+    c[0].textContent = n; c[2].className = 'n'; tr.append(...c); $('crew-tbl').tBodies[0].appendChild(tr);
+    tr.addEventListener('click', () => select(k < 3 ? techW[k].g : k === 3 ? setter.g : toolm.g));
+    return { tr, c };
+  });
+  function renderCrews() {
+    const at = i => S.presses[i].d.name;
+    S.techs.forEach((t, k) => {
+      const r = crewRows[k]; r.tr.hidden = k >= PAR.techs && t.at === null;
+      r.c[1].textContent = t.at === null ? 'Free' : 'Repairing ' + at(t.at); r.c[2].textContent = pct(S.t ? t.busy / S.t : 0);
+    });
+    crewRows[3].c[1].textContent = S.setter.at === null ? 'Free' : 'Changing ' + at(S.setter.at); crewRows[3].c[2].textContent = pct(S.t ? S.setter.busy / S.t : 0);
+    const ai = S.coo.assistP, fx = ai === null ? null : S.presses[ai].fix;
+    crewRows[4].c[1].textContent = ai === null ? 'Mould shop work' : (fx && fx.techs.length ? 'Helping on ' : 'Repairing ') + at(ai); crewRows[4].c[2].textContent = '–';
+    const c = S.crew, ws = S.presses.filter(p => pressWait(p)).length;
+    $('crew-note').textContent = (ws ? ws + (ws > 1 ? ' presses are' : ' press is') + ' waiting now. ' : '') + 'Since reset: ' + fmt(c.bd) + ' breakdowns, ' + fmt(c.bdWaited) + ' of them waited for a technician (' + fmt(c.techWait / 60) + ' press-min in all). '
+      + fmt(c.co) + ' colour changes, ' + fmt(c.coLate) + ' started late because the setter was busy: presses ran ' + fmt(c.overrun / 60) + ' min past a due change and stood ' + fmt(c.setWait / 60) + ' min waiting for the setter.';
+  }
   const bufEl = $('buf'), bufRows = {};
   [['station', 'Bases at press tote stations', true], ['base', 'Bases waiting at assembly', true], ['lid', 'Lids waiting at assembly', true],
    ['agv', 'AGVs busy', true], ['pick', 'Pallets waiting at line pick-ups', false], ['truck', 'Dispatch truck', false], ['deliv', 'Goods-in delivery', false], ['hold', 'Pallets in release hold', false], ['wh', 'Pallets in warehouse', true], ['ship', 'Pallets shipped', false],
@@ -1760,7 +1906,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     const cell = (k, v) => { const d = document.createElement('div'); const s = document.createElement('small'); s.textContent = k; const b = document.createElement('b'); b.textContent = v; d.append(s, b); return d; };
     if (selLive.userData.simPress !== undefined) {
       const p = S.presses[selLive.userData.simPress], o = oeeOf([p]);
-      const w = document.createElement('div'); w.className = 'wide'; const c = document.createElement('span'); chip(c, p.state);
+      const w = document.createElement('div'); w.className = 'wide'; const c = document.createElement('span'); chip(c, p.state, pressWait(p));
       w.append(c, document.createTextNode(' · ' + fmt(p.good) + ' good parts · ' + fmt(p.total - p.good) + ' rejects'));
       box.replaceChildren(cell('OEE', pct(o.O, 1)), cell('A', pct(o.A)), cell('P', pct(o.P)), cell('Q', pct(o.Q)), w);
     } else {
@@ -1774,7 +1920,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     $('k-oee').textContent = pct(o.O, 1); $('k-a').textContent = pct(o.A, 1); $('k-p').textContent = pct(o.P, 1); $('k-q').textContent = pct(o.Q, 1);
     $('k-rate').textContent = fmt(rate()); $('k-sim').textContent = simClock(S.t, speed <= 60) + ' · ' + shift(S.t);
     $('k-real').textContent = hms(new Date()); $('k-speed').textContent = speed === 1 ? 'real time' : speed + '×';
-    S.presses.forEach((p, i) => { const r = pressRows[i], q = oeeOf([p]); chip(r.c, p.state); r.cells[2].textContent = pct(q.A); r.cells[3].textContent = pct(q.P); r.cells[4].textContent = pct(q.Q); r.cells[5].textContent = pct(q.O); });
+    S.presses.forEach((p, i) => { const r = pressRows[i], q = oeeOf([p]); chip(r.c, p.state, pressWait(p)); r.cells[2].textContent = pct(q.A); r.cells[3].textContent = pct(q.P); r.cells[4].textContent = pct(q.Q); r.cells[5].textContent = pct(q.O); });
     S.lines.forEach((L, i) => { const r = lineRows[i], plan = L.runT + L.downT + L.stT + L.blkT; chip(r.c, L.state); r.cells[2].textContent = pct(plan ? L.runT / plan : 0); r.cells[3].textContent = fmt(L.sets); });
     const st = S.station.reduce((a, b) => a + b, 0), busy = S.agv.filter(a => a.phase !== 'queue' && a.phase !== 'off').length;
     setBuf('station', fmt(st), st / (STATION_CAP * 6)); setBuf('base', fmt(S.baseBuf), S.baseBuf / BASE_CAP); setBuf('lid', fmt(S.lidBuf), S.lidBuf / LID_CAP);
@@ -1784,6 +1930,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     setBuf('truck', S.truck ? 'Dock ' + (S.truck.dock ? 3 : 1) + ', loaded ' + S.truck.loaded + ' of ' + S.truck.need : 'None at dock');
     setBuf('deliv', S.delivery ? 'Unloading ' + S.delivery.done + ' of ' + S.delivery.n : 'None at dock');
     S.fl.forEach((f, k) => { const c = flRows[k]; c[1].textContent = FL_TXT[f.phase] + (f.q.length ? ' (+' + f.q.length + ')' : ''); c[2].textContent = fmt(f.moves); c[3].textContent = pct(S.t ? f.busy / S.t : 0); });
+    renderCrews();
     if (evDirty) {
       const ul = $('log'); ul.replaceChildren();
       S.events.slice(0, 8).forEach(e => { const li = document.createElement('li'); const tm = document.createElement('time'); tm.textContent = simClock(e.t, false); const m = document.createElement('span'); m.className = e.kind; m.textContent = e.msg; li.append(tm, m); ul.appendChild(li); });
@@ -2023,7 +2170,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       const co = L.reasons.find(r => r.label === 'Changeovers').v, perShift = co / shiftsRun, gain = perShift / 2 * 15 * 0.98;
       const rank = L.reasons.slice().sort((a, b) => b.v - a.v).findIndex(r => r.label === 'Changeovers');
       return { sev: rank <= 1 ? 'act' : 'watch', target: null,
-        text: 'Changeovers have cost ' + fmt(co) + ' press-minutes (' + S.coCount + ' changes of ' + PAR.coLen + ' min). Halving each change with quick mould change would add about ' + fmt(gain) + ' sets a shift.' };
+        text: 'Changeovers have cost ' + fmt(co) + ' press-minutes (' + S.coCount + ' changes of ' + PAR.coLen + ' min). The one setter is busy ' + pct(S.t ? S.setter.busy / S.t : 0) + ' of the time and ' + S.crew.coLate + ' changes started late. Halving each change with quick mould change would add about ' + fmt(gain) + ' sets a shift.' };
     }
     const top = L.reasons.slice().sort((a, b) => b.v - a.v)[0], tot = L.reasons.reduce((a, r) => a + r.v, 0), act = ceo.finds.filter(f => f.sev === 'act').length;
     return { sev: o.O >= 0.8 ? 'good' : 'watch', target: null,
@@ -2121,12 +2268,12 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   function takeMeasure() {
     return { t: S.t, p: S.presses.map(p => ({ runT: p.runT, downT: p.downT, coT: p.coT, blkT: p.blkT, total: p.total, good: p.good })),
       l: S.lines.map(l => ({ runT: l.runT, downT: l.downT, stT: l.stT, blkT: l.blkT, sbT: l.sbT || 0 })), fl: S.fl.map(f => f.busy), agv: S.agv.map(a => a.busy),
-      octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets };
+      octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets, crew: Object.assign({}, S.crew) };
   }
   function mview() {
     const m = S.measure;
-    if (!m) return { t: S.t, presses: S.presses, lines: S.lines, fl: S.fl, agv: S.agv, octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets, since: null };
-    return { t: S.t - m.t, since: m.t,
+    if (!m) return { t: S.t, presses: S.presses, lines: S.lines, fl: S.fl, agv: S.agv, octa: S.octa, stBase: S.stBase, stLid: S.stLid, scrap: S.scrap, sets: S.sets, crew: S.crew, since: null };
+    return { t: S.t - m.t, since: m.t, crew: Object.fromEntries(Object.keys(S.crew).map(k => [k, S.crew[k] - ((m.crew && m.crew[k]) || 0)])),
       presses: S.presses.map((p, i) => { const q = m.p[i]; return { d: p.d, runT: p.runT - q.runT, downT: p.downT - q.downT, coT: p.coT - q.coT, blkT: p.blkT - q.blkT, total: p.total - q.total, good: p.good - q.good }; }),
       lines: S.lines.map((l, i) => { const q = m.l[i]; return { runT: l.runT - q.runT, downT: l.downT - q.downT, stT: l.stT - q.stT, blkT: l.blkT - q.blkT, sbT: (l.sbT || 0) - q.sbT }; }),
       fl: S.fl.map((f, i) => ({ busy: f.busy - m.fl[i] })), agv: S.agv.map((a, i) => ({ busy: a.busy - m.agv[i] })),
@@ -2144,7 +2291,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     if (k === 'blend') return { s: 88, metric: V.octa + ' octabins tipped', advice: 'Runs without problems. Day bins are refilled by hand; level sensors would automate it.' };
     if (k === 'moulding') {
       const top = L.reasons.slice().sort((a, b) => b.v - a.v)[0];
-      return { s: lerpScore(o.O, 0.70, 0.88), metric: 'Press OEE ' + pct(o.O, 1) + ', target 85%', advice: 'Press OEE is ' + pct(o.O, 1) + '. The biggest loss is ' + top.label.toLowerCase() + ', ' + fmt(top.v / shifts) + ' press-minutes a shift. Preventive maintenance, quick mould change and robot timing close most of the gap.' };
+      return { s: lerpScore(o.O, 0.70, 0.88), metric: 'Press OEE ' + pct(o.O, 1) + ', target 85%', advice: 'Press OEE is ' + pct(o.O, 1) + '. The biggest loss is ' + top.label.toLowerCase() + ', ' + fmt(top.v / shifts) + ' press-minutes a shift, of which presses waited ' + fmt(V.crew.techWait / 60 / shifts) + ' min a shift for a technician. Preventive maintenance, quick mould change and robot timing close most of the gap.' };
     }
     if (k === 'agv') {
       const inSvc = V.agv.slice(0, PAR.agvN), ub = inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / T;
@@ -2175,9 +2322,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     const co = L.reasons.find(r => r.label === 'Changeovers').v, tot = L.reasons.reduce((a, r) => a + r.v, 0), share = tot ? co / tot : 0;
     // scored on changeover minutes per shift (target 60 or less across the 10 presses), not on share, so it rises when changes get quicker
     return { s: lerpScore(-co / shifts, -280, -60), metric: fmt(co / shifts) + ' press-min a shift on changeovers (' + pct(share) + ' of lost time)',
-      advice: PAR.coLen <= 25
+      advice: (PAR.coLen <= 25
         ? 'Changeovers are already quick at ' + PAR.coLen + ' min but still cost about ' + fmt(co / shifts) + ' press-minutes a shift. Next, colour-wheel scheduling (light to dark in a fixed order) would make them less frequent than every ' + PAR.coEvery + ' h.'
-        : 'Changeovers take ' + PAR.coLen + ' min and cost about ' + fmt(co / shifts) + ' press-minutes a shift. Pre-heating and staging the next mould beside the press would roughly halve that.' };
+        : 'Changeovers take ' + PAR.coLen + ' min and cost about ' + fmt(co / shifts) + ' press-minutes a shift. Pre-heating and staging the next mould beside the press would roughly halve that.')
+        + (V.crew.co ? ' ' + fmt(V.crew.coLate) + ' of ' + fmt(V.crew.co) + ' changes started late because the one setter was busy.' : '') };
   }
   const plRows = {};
   PL_AREAS.forEach(k => {
@@ -2300,7 +2448,11 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
       scenario: { mtbf_h: PAR.mtbf, mttr_min: PAR.mttr, changeover_every_h: PAR.coEvery, changeover_min: PAR.coLen, cycle_speed_pct: PAR.perf, reject_pct: PAR.rej },
       walkthrough_findings: ceo.finds.map(f => ({ area: f.area, rating: SEV_TXT[f.sev], finding: f.text })),
       improvements_already_applied: IMPROVEMENTS.filter(im => applied.has(im.id)).map(im => im.title),
-      ai_coo_running_operations: PAR.coo
+      ai_coo_running_operations: PAR.coo,
+      crews: { maintenance_technicians_on_shift: PAR.techs, technicians_busy_pct: r1(S.t ? S.techs.slice(0, PAR.techs).reduce((a, t) => a + t.busy, 0) / PAR.techs / S.t : 0),
+        breakdowns: S.crew.bd, breakdowns_that_waited_for_a_technician: S.crew.bdWaited, press_min_waiting_for_a_technician: mins(S.crew.techWait),
+        mould_setters_with_crane: 1, setter_busy_pct: r1(S.t ? S.setter.busy / S.t : 0), colour_changes: S.crew.co, changes_started_late: S.crew.coLate,
+        press_min_run_past_a_due_change: mins(S.crew.overrun), press_min_stopped_waiting_for_setter: mins(S.crew.setWait) }
     };
   }
   function buildPrompt() {
@@ -2363,10 +2515,16 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   const cooStop = k => COO_ROUTE.findIndex(w => w[2] === k);
   const coo = { k: COO_ROUTE.length - 1, nx: null, goal: COO_ROUTE.length - 1, hot: null, dwell: 0, box: null, logKey: null };
   const pressWord = p => p.d.name + (p.d.base ? ' (base)' : ' (lid)');
+  // a change that rounds to zero is shown as 0, with no sign or colour
+  const zeroish = s => /^0(\.0+)?( pt)?$/.test(String(s));
   function cooHot() {
     const pk = p => (p.d.base ? 'base' : 'lid');
-    const down = S.presses.map((p, i) => ({ p, i })).filter(o => o.p.state === 'down').sort((a, b) => b.p.timer - a.p.timer)[0];
-    if (down) return { key: pk(down.p), press: down.i, why: pressWord(down.p) + ' breakdown: the technician is on it, ' + Math.max(1, Math.ceil(down.p.timer / 60)) + ' min to go.' };
+    const wt = S.presses.map((p, i) => ({ p, i })).filter(o => o.p.state === 'down' && !o.p.fix).sort((a, b) => a.p.downAt - b.p.downAt)[0];
+    if (wt) return { key: pk(wt.p), press: wt.i, why: pressWord(wt.p) + ' is waiting for a technician: ' + (PAR.techs > 1 ? 'all ' + PAR.techs + ' are busy.' : 'the technician is busy.') };
+    const down = S.presses.map((p, i) => ({ p, i })).filter(o => o.p.state === 'down').sort((a, b) => b.p.work - a.p.work)[0];
+    if (down) return { key: pk(down.p), press: down.i, why: pressWord(down.p) + ' breakdown: ' + (down.p.fix.techs.length ? 'a technician' : 'the toolmaker') + (down.p.fix.tool && down.p.fix.techs.length ? ' and the toolmaker are' : ' is') + ' on it, ' + Math.max(1, Math.ceil(down.p.work / crewRate(down.p.fix) / 60)) + ' min to go.' };
+    const sw = S.presses.findIndex(p => p.state === 'co' && !p.setOn);
+    if (sw >= 0) { const p = S.presses[sw]; return { key: pk(p), press: sw, why: pressWord(p) + ' has stopped: its colour change is overdue and the setter is busy' + (S.setter.at === null ? '.' : ' on ' + S.presses[S.setter.at].d.name + '.') }; }
     const lb = S.lines.findIndex(l => l.state === 'blk');
     if (lb >= 0) return { key: 'asm', line: lb, why: 'Line ' + (lb + 1) + ' is blocked: its full pallet is waiting for Reach 1.' };
     const ld = S.lines.findIndex(l => l.state === 'down');
@@ -2375,8 +2533,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     if (ls >= 2) return { key: 'asm', why: ls + ' lines are waiting for ' + (S.baseBuf < 1 ? 'bases' : 'lids') + '.' };
     const bi = S.presses.findIndex(p => p.state === 'blk');
     if (bi >= 0) { const p = S.presses[bi]; return { key: pk(p), press: bi, why: pressWord(p) + ' is blocked: ' + (p.d.base ? 'its tote station is full.' : 'the lid buffer is full.') }; }
-    const ci = S.presses.findIndex(p => p.state === 'co');
-    if (ci >= 0) { const p = S.presses[ci]; return { key: pk(p), press: ci, why: pressWord(p) + ' colour change, ' + Math.max(1, Math.ceil(p.timer / 60)) + ' min to go.' }; }
+    const ci = S.setter.at;
+    if (ci !== null) { const p = S.presses[ci]; return { key: pk(p), press: ci, why: pressWord(p) + ' colour change, ' + Math.max(1, Math.ceil(p.timer / 60)) + ' min to go.' }; }
     if (S.wh > WH_CAP * 0.85) return { key: 'wh', why: 'The racking is ' + pct(S.wh / WH_CAP) + ' full.' };
     if (S.hold.length >= 32) return { key: 'hold', why: S.hold.length + ' of 36 release-hold places are in use.' };
     if (S.truck) return { key: 'dispatch', why: 'Truck loading at dock ' + (S.truck.dock ? 3 : 1) + ': ' + S.truck.loaded + ' of ' + S.truck.need + ' pallets.' };
@@ -2446,7 +2604,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     cooCell(cooRows.hold[2], String(S.hold.length), S.hold.length <= 30 ? 'good' : S.hold.length <= 34 ? 'watch' : 'act'); cooRows.hold[3].textContent = '–';
     const occ = S.wh / WH_CAP; cooCell(cooRows.wh[2], pct(occ), occ >= 0.2 && occ <= 0.85 ? 'good' : occ <= 0.9 ? 'watch' : 'act'); cooRows.wh[3].textContent = '–';
     const c = S.coo;
-    $('coo-count').textContent = (PAR.coo ? 'Decisions since reset. ' : 'The AI COO is off. Decisions since reset. ') + 'Toolmaker sent to breakdowns: ' + c.assist + ' (' + fmt(c.assistMin) + ' repair min saved) · colour changes pulled forward: ' + c.pulled + ' · held for assembly: ' + c.deferred
+    $('coo-count').textContent = (PAR.coo ? 'Decisions since reset. ' : 'The AI COO is off. Decisions since reset. ') + 'Repairs reordered: ' + c.prio + ' · toolmaker sent to breakdowns: ' + c.assist
+      + ' (' + c.standIn + ' with no technician free, ' + fmt(c.assistMin) + ' repair min saved) · colour changes started early for the setter: ' + c.spread + ' · pulled forward: ' + c.pulled + ' · held for assembly: ' + c.deferred
       + ' · pallets expedited: ' + c.expedite + ' · flex-line covers: ' + c.cover + ' · early trucks: ' + c.trucks + '.';
     $('coo-go').textContent = PAR.coo ? 'Take operations back' : 'Hand operations to the AI COO';
     $('coo-go').setAttribute('aria-pressed', String(PAR.coo));
@@ -2485,8 +2644,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     const tb = document.createElement('tbody');
     const grp = t => { const tr = document.createElement('tr'); tr.className = 'grp'; const td = document.createElement('td'); td.colSpan = 4; td.textContent = t; tr.appendChild(td); tb.appendChild(tr); };
     const row = (label, va, vb, f, higher, dfmt) => {
-      const tr = document.createElement('tr'), d = vb - va, better = (higher === null || Math.abs(d) < 1e-9) ? '' : ((d > 0) === higher ? 'better' : 'worse');
-      [label, f(va), f(vb), (d > 0 ? '+' : d < 0 ? '−' : '') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
+      const tr = document.createElement('tr'), d = vb - va, better = (higher === null || zeroish(dfmt(Math.abs(d)))) ? '' : ((d > 0) === higher ? 'better' : 'worse');
+      [label, f(va), f(vb), (zeroish(dfmt(Math.abs(d))) ? '' : d > 0 ? '+' : '−') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
       tb.appendChild(tr);
     };
     const p1 = v => pct(v, 1), pts = v => (v * 100).toFixed(1) + ' pt', n0 = v => fmt(v);
@@ -2497,15 +2656,20 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     row('Presses broken down', a.lost.Breakdowns, b.lost.Breakdowns, n0, false, n0);
     row('Presses blocked', a.lost.Blocked, b.lost.Blocked, n0, false, n0); row('Presses in changeover', a.lost.Changeovers, b.lost.Changeovers, n0, false, n0);
     row('Lines waiting for parts', a.starve, b.starve, n0, false, n0); row('Lines blocked by pallets', a.lineBlk, b.lineBlk, n0, false, n0);
+    grp('Crews, per shift');
+    row('Presses waiting for a technician, min', a.techWait, b.techWait, n0, false, n0);
+    row('Presses running past a due change, min', a.overrun, b.overrun, n0, false, n0);
+    row('Presses stopped for the setter, min', a.setWait, b.setWait, n0, false, n0);
     grp('Logistics');
     row('Trucks dispatched in the week', a.trucks, b.trucks, n0, null, n0);
     row('Warehouse stock change in the week', a.whChange, b.whChange, v => (v > 0 ? '+' : '') + fmt(v), null, n0);
     grp('COO decisions in the week');
-    [['Breakdowns helped by the toolmaker', 'assist'], ['Repair minutes saved', 'assistMin'], ['Colour changes pulled forward', 'pulled'], ['Colour changes held for assembly', 'deferred'], ['Pallets expedited', 'expedite'], ['Flex-line covers', 'cover'], ['Early trucks', 'trucks']]
+    [['Repairs reordered by assembly need', 'prio'], ['Breakdowns helped by the toolmaker', 'assist'], ['… with no technician free', 'standIn'], ['Repair minutes saved', 'assistMin'], ['Changes started early for the setter', 'spread'],
+     ['Colour changes pulled forward', 'pulled'], ['Colour changes held for assembly', 'deferred'], ['Pallets expedited', 'expedite'], ['Flex-line covers', 'cover'], ['Early trucks', 'trucks']]
       .forEach(([l, k]) => row(l, a.coo[k], b.coo[k], n0, null, n0));
     tbl.appendChild(tb);
     const note = document.createElement('p'); note.className = 'note';
-    note.textContent = 'Both runs simulate 21 shifts from the same starting state with the same breakdowns, using the settings and improvements now in the live simulation. The COO changes no equipment: only who helps on a breakdown, when colour changes happen, the order of pallet moves, when the flex line runs and when trucks are called.'
+    note.textContent = 'Both runs simulate 21 shifts from the same starting state with the same breakdowns, using the settings and improvements now in the live simulation. The COO changes no equipment: only which breakdown is repaired first and who helps, when colour changes happen, the order of pallet moves, when the flex line runs and when trucks are called.'
       + (PAR.flexLine ? '' : ' Flex-line covers need line 4 to run as a flex line, so apply that improvement to see them.');
     out.append(head, tbl, note);
   }
@@ -2520,7 +2684,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   let cooCtl = null;
   function cooPrompt() {
     const snap = plantSnapshot();
-    snap.ai_coo = { in_control: PAR.coo, decisions_since_reset: Object.fromEntries(['assist', 'assistMin', 'pulled', 'deferred', 'expedite', 'cover', 'trucks'].map(k => [k, S.coo[k]])),
+    snap.ai_coo = { in_control: PAR.coo, decisions_since_reset: Object.fromEntries(['prio', 'assist', 'standIn', 'assistMin', 'spread', 'pulled', 'deferred', 'expedite', 'cover', 'trucks'].map(k => [k, S.coo[k]])),
       recent_decisions: S.coo.acts.slice(0, 12).map(a => simClock(a.t, false) + ' ' + a.msg),
       scorecard: Object.fromEntries(Object.entries(cooRows).map(([k, c]) => [c[0].textContent, { target: c[1].textContent, this_shift: c[2].textContent, last_shift: c[3].textContent }])) };
     return 'You are the AI COO of a mid-size plastic food-container plant (6 base injection presses with in-mould labelling, 4 two-shot lid presses, an AGV loop, 4 assembly lines, a QC release hold, a 1,500-pallet warehouse). '
@@ -2562,7 +2726,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   let craneX = 34;
   function syncScene(dt) {
     stepCeo(dt); stepCoo(dt);
-    S.presses.forEach((p, i) => { const c = LAMP[p.state]; pressLamps[i].color.setHex(c); pressLamps[i].emissive.setHex(c); });
+    // a press waiting for a technician or the setter flashes its lamp
+    const blinkOff = Math.floor(performance.now() / 450) % 2 === 1;
+    S.presses.forEach((p, i) => { const c = pressWait(p) && blinkOff ? 0x2a2f36 : LAMP[p.state]; pressLamps[i].color.setHex(c); pressLamps[i].emissive.setHex(c); });
+    techW.forEach((w, k) => { w.g.visible = k < PAR.techs || S.techs[k].at !== null; });
     S.lines.forEach((L, i) => { const c = LAMP[L.state]; lineLamps[i].color.setHex(c); lineLamps[i].emissive.setHex(c); if (running && L.state === 'run' && wrapSpin[i]) wrapSpin[i].rotation.y += dt * 1.6; });
     S.agv.forEach((a, k) => {
       const A = agvs[k]; A.g.visible = a.phase !== 'off';
@@ -2597,7 +2764,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     if (inTruck) inTruck.visible = !!S.delivery;
     if (running) { const mult = speed <= 1 ? 1 : Math.min(3, 1 + speed / 500); people.forEach(w => { if (w !== plannerW || !pa.active) moveWorker(w, dt, mult); }); }
     stepPlanner(dt);
-    const co = S.presses.find(p => p.state === 'co');
+    const co = S.setter.at === null ? null : S.presses[S.setter.at];
     craneX += ((co ? co.d.x : 34) - craneX) * Math.min(1, dt * 0.8);
     if (craneGirder) craneGirder.position.x = craneX;
   }
@@ -2611,13 +2778,14 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   function resetSim() { newSim(); paScope = 'shift'; repAcc = 0; setPaButtons(); advance(WARM); S.events = []; log('Simulation started, ' + PAR.agvN + ' AGV' + (PAR.agvN > 1 ? 's' : '') + ' in service', 'good'); renderUI(); }
   $('sim-reset').addEventListener('click', resetSim);
   const SL = [['mtbf', 'mtbf', v => v + ' h'], ['mttr', 'mttr', v => v + ' min'], ['co', 'coEvery', v => v + ' h'], ['colen', 'coLen', v => v + ' min'],
-    ['perf', 'perf', v => v + '%'], ['rej', 'rej', v => v + '%'], ['agv', 'agvN', v => String(v)]];
+    ['perf', 'perf', v => v + '%'], ['rej', 'rej', v => v + '%'], ['agv', 'agvN', v => String(v)], ['techs', 'techs', v => String(v)]];
   SL.forEach(([id, key, f]) => {
     const inp = $('s-' + id), out = $('o-' + id);
     const apply = () => { PAR[key] = Number(inp.value); out.textContent = f(PAR[key]); };
     inp.addEventListener('input', () => {
       apply();
       if (key === 'agvN') log('AGVs in service set to ' + PAR.agvN, 'warn');
+      if (key === 'techs') log('Maintenance technicians on shift set to ' + PAR.techs, 'warn');
       if (key === 'mtbf') S.presses.forEach(p => { p.fail = Math.min(p.fail, expoR(p.rg, PAR.mtbf * 3600)); });
       if (key === 'coEvery') S.presses.forEach(p => { p.co = Math.min(p.co, PAR.coEvery * 3600); });
     });
@@ -2627,7 +2795,7 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
   // --- applying the AI CEO's improvements ---
   const PAR_LABEL = { mtbf: ['Time between breakdowns', v => v + ' h'], mttr: ['Repair time', v => v + ' min'], coLen: ['Changeover', v => v + ' min'],
     perf: ['Cycle speed', v => v + '%'], rej: ['Rejects', v => v + '%'], holdH: ['Release hold', v => v + ' h'], cbMerge: ['Goods-in forklifts', v => (v ? '1' : '2')],
-    agvN: ['AGVs in service', v => String(v)], coEvery: ['Colour or mould change every', v => v + ' h'], truckH: ['Dispatch truck every', v => v + ' h'], flexLine: ['Line 4', v => (v ? 'flex, runs when buffers are full' : 'always running')] };
+    agvN: ['AGVs in service', v => String(v)], techs: ['Maintenance technicians', v => String(v)], coEvery: ['Colour or mould change every', v => v + ' h'], truckH: ['Dispatch truck every', v => v + ' h'], flexLine: ['Line 4', v => (v ? 'flex, runs when buffers are full' : 'always running')] };
   // src: who recommended it; area: the planner area it improves
   const IMPROVEMENTS = [
     { id: 'pm', src: ['ceo', 'planner'], area: 'moulding', title: 'Preventive maintenance on the presses', why: 'Breakdowns are the biggest stop on the worst base and lid presses.',
@@ -2690,7 +2858,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
         scrapShift: S.scrap / shifts, hold: S.hold.length, fl1: S.fl[3].busy / S.t, fl2: S.fl[4].busy / S.t,
         l4standby: (S.lines[3].sbT || 0) / S.t, agvBusy: inSvc.reduce((a, x) => a + x.busy, 0) / Math.max(1, inSvc.length) / S.t,
         whChange: S.wh - 900, trucks: S.trucks, starve: (S.stBase + S.stLid) / 60 / shifts, lineBlk: S.lines.reduce((a, l) => a + l.blkT, 0) / 60 / shifts,
-        coo: { assist: S.coo.assist, assistMin: S.coo.assistMin, pulled: S.coo.pulled, deferred: S.coo.deferred, expedite: S.coo.expedite, cover: S.coo.cover, trucks: S.coo.trucks }, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])), vsm: vsmData() };
+        techWait: S.crew.techWait / 60 / shifts, setWait: S.crew.setWait / 60 / shifts, overrun: S.crew.overrun / 60 / shifts,
+        bd: S.crew.bd, bdWaited: S.crew.bdWaited, co: S.crew.co, coLate: S.crew.coLate, coStopped: S.crew.coStopped,
+        techBusy: S.techs.slice(0, PAR.techs).reduce((a, t) => a + t.busy, 0) / PAR.techs / S.t, setBusy: S.setter.busy / S.t,
+        coo: { prio: S.coo.prio, assist: S.coo.assist, assistMin: S.coo.assistMin, standIn: S.coo.standIn, spread: S.coo.spread, pulled: S.coo.pulled, deferred: S.coo.deferred, expedite: S.coo.expedite, cover: S.coo.cover, trucks: S.coo.trucks }, scores: Object.fromEntries(PL_AREAS.map(k => [k, scoreArea(k).s])), vsm: vsmData() };
     } finally { S = keepS; Object.assign(PAR, keepPar); SR.seed(keepSeed); headless = false; }
   }
   function impMsg(text) { const out = $('imp-out'); out.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = text; out.appendChild(p); }
@@ -2708,8 +2879,8 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     // higher: true when a bigger number is better
     const row = (label, va, vb, f, higher, dfmt) => {
       const tr = document.createElement('tr'), d = vb - va;
-      const better = (higher === null || Math.abs(d) < 1e-9) ? '' : ((d > 0) === higher ? 'better' : 'worse');
-      [label, f(va), f(vb), (d > 0 ? '+' : d < 0 ? '−' : '') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
+      const better = (higher === null || zeroish(dfmt(Math.abs(d)))) ? '' : ((d > 0) === higher ? 'better' : 'worse');
+      [label, f(va), f(vb), (zeroish(dfmt(Math.abs(d))) ? '' : d > 0 ? '+' : '−') + dfmt(Math.abs(d))].forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i) td.className = 'n' + (i === 3 && better ? ' ' + better : ''); tr.appendChild(td); });
       tb.appendChild(tr);
     };
     const p1 = v => pct(v, 1), pts = v => (v * 100).toFixed(1) + ' pt', n0 = v => fmt(v);
@@ -2719,6 +2890,10 @@ button.ghost { font: 500 12px var(--font-body); border: 1px solid var(--line); b
     row('Sets per shift', a.setsShift, b.setsShift, n0, true, n0); row('Assembly line availability', a.lineAvail, b.lineAvail, p1, true, pts);
     grp('Lost press-minutes per shift');
     ['Breakdowns', 'Changeovers', 'Blocked', 'Minor stops', 'Rejects'].forEach(k => row(k, a.lost[k], b.lost[k], n0, false, n0));
+    grp('Crews, per shift');
+    row('Presses waiting for a technician, min', a.techWait, b.techWait, n0, false, n0);
+    row('Presses stopped for the setter, min', a.setWait, b.setWait, n0, false, n0);
+    row('Technicians busy', a.techBusy, b.techBusy, v => pct(v), null, pts); row('Setter busy', a.setBusy, b.setBusy, v => pct(v), null, pts);
     grp('Quality and logistics');
     row('Rejected parts per shift', a.scrapShift, b.scrapShift, n0, false, n0);
     row('Pallets on release hold', a.hold, b.hold, n0, false, n0);

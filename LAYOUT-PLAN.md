@@ -13,7 +13,7 @@ This plan puts a 10-press plant making about 35 million tub-and-lid sets a year 
 | Presses | 10 hybrid or all-electric presses: 6 for bases at 250–450 t (4-cavity, about 15 s cycle) and 4 two-shot lid presses at 200–300 t (4-cavity, about 10 s cycle; confirm both cycles in trials). Hot-runner moulds; in-mould labelling robots on the base presses, take-out robots on the lid presses |
 | Output | About 5,760 sets/h at full rate. 7,500 h/yr scheduled at 80 % OEE gives about 35 M sets/yr. The improvement plan targets about 90 % press OEE, roughly 39–40 M sets/yr |
 | Resin use | About 85 g per set, so roughly 2,900 t/yr, or about 490 kg/h |
-| Shifts | 3 × 8 h, 5–6 days a week; about 45 people per shift, about 140 staff in total |
+| Shifts | 3 × 8 h, 5–6 days a week; about 45 people per shift, about 140 staff in total; each shift has 2 maintenance technicians and 1 mould setter, who works with the crane |
 | Food-contact basis | GMP to EU 2023/2006 and plastics to EU 10/2011 (or FDA 21 CFR 177), certified to a packaging hygiene scheme such as BRCGS Packaging or ISO 22000 |
 | Building | Steel portal frame; 9–10 m clear height in the moulding hall and warehouse, 6 m elsewhere; floor slab rated for 450 t presses and 5-level racking |
 
@@ -23,7 +23,7 @@ This plan puts a 10-press plant making about 35 million tub-and-lid sets a year 
 
 Read it clockwise from the south-west docks. The numbered arrows are the six flow steps. The green dashed line marks the hygiene zone, which you enter only through the changing rooms. Forklifts stay in the shaded storage zones.
 
-An interactive [3D model of this layout](https://haziq-y.github.io/food-container-plant-twin/) shows every press, assembly station, rack, utility unit and vehicle in place. It also runs production, AGVs, forklifts and workers live, reports OEE by press and shift, and has an AI CEO walk-through, a planner area check that find improvements you can test and apply, and an AI COO that runs day-to-day operations.
+An interactive [3D model of this layout](https://haziq-y.github.io/food-container-plant-twin/) shows every press, assembly station, rack, utility unit and vehicle in place. It also runs production, AGVs, forklifts, workers and the shared maintenance and setting crews live, reports OEE by press and shift, and has an AI CEO walk-through, a planner area check that find improvements you can test and apply, and an AI COO that runs day-to-day operations.
 
 ## Why this arrangement
 
@@ -86,15 +86,30 @@ Each kind of traffic has its own route, and the few places where they meet are c
 | Pedestrian routes | All staff and visitors | 3 m spine, 1.2 m walkways elsewhere | Railed walkway from the offices to the changing rooms, canteen and toilets. Where people must cross a forklift aisle (incoming store and warehouse man-doors), there is a gated, marked crossing with a mirror or light. Visitors see the floor from a viewing window in the training room |
 | Emergency exits | Everyone | 1.2 m doors, outward opening | Exits on every outside wall; travel distance to an exit as the local fire code requires (often 45 m or less) |
 
+## Maintenance and setting crews
+
+Two maintenance technicians and one mould setter on each shift are enough. In the digital twin, presses wait about 8 press-minutes a shift for a technician, which costs about 0.1 OEE points. The setter works with the one crane, so colour and mould changes happen one at a time.
+
+| Crew on each shift | Press OEE | Sets a shift | Breakdowns that wait for a technician | Press-minutes waiting a shift |
+| --- | --- | --- | --- | --- |
+| 1 technician | 78.1 % | about 35,900 | 100 of 200 a week | 211 |
+| **2 technicians (plan)** | **81.7 %** | **about 37,600** | **15 of 211 a week** | **8** |
+| 3 technicians | 81.8 % | about 37,700 | none | 0 |
+
+One technician would cost about 3.7 OEE points and 1,700 sets a shift, while a third adds only 0.1 points. Two technicians are busy about 30 % of the time, or 16 % once the ten improvements cut breakdowns.
+
+The setter is busy 42 % of the time, and about a third of colour changes start late. A press due a change keeps running its current job for up to an hour while the setter is busy, so presses lose only about 0.3 press-minutes a shift waiting. Figures come from one-week runs with the same breakdowns. In the 3D model, waiting presses flash their lamp, and a scenario slider sets one to three technicians.
+
 ## Improvement plan from the digital twin
 
-Ten changes from two reviews of the 3D digital twin raise press OEE from 81.8 % to 90.4 % and add about 3,900 sets a shift. In that simulation, every area of the plant scores 80 or more. The AI CEO walk-through found six of them; the planner's area check confirmed those six and added four more.
+Ten changes from two reviews of the 3D digital twin raise press OEE from 81.7 % to 90.4 % and add about 4,000 sets a shift. In that simulation, every area of the plant scores 80 or more. The AI CEO walk-through found six of them; the planner's area check confirmed those six and added four more.
 
 | Result per shift (one-week simulation) | Current | AI CEO's six changes | All ten (planner's set) |
 | --- | --- | --- | --- |
-| Press OEE | 81.8 % | 89.6 % | 90.4 % |
-| Sets packed | about 37,700 | about 41,300 (+3,600) | about 41,600 (+3,900) |
-| Press minutes lost to breakdowns | 285 | 155 | 155 |
+| Press OEE | 81.7 % | 89.6 % | 90.4 % |
+| Sets packed | about 37,600 | about 41,300 (+3,700) | about 41,600 (+4,000) |
+| Press minutes lost to breakdowns | 292 | 158 | 157 |
+| … of which waiting for a technician | 8 | 3 | 2 |
 | Press minutes lost to changeovers | 204 | 118 | fewer: changes every 24 h instead of 16 h |
 | Pallets waiting on release hold | about 20 | about 5 | about 5 |
 
@@ -102,10 +117,10 @@ Both runs simulate 21 shifts from the same starting state with the same breakdow
 
 | Improvement | Found by | Change in the simulation | Effect | What changes in the layout and equipment |
 | --- | --- | --- | --- | --- |
-| Tune robot and labelling timing | AI CEO, planner | Cycle speed 93 → 96 % of ideal | Press OEE 81.8 → 84.5 % alone | No new space. Timing study on the take-out and labelling robots, and refill alarms on the label magazines |
-| Preventive maintenance on the presses | AI CEO, planner | Time between breakdowns 8 → 12 h; repairs 30 → 25 min | Press OEE 81.8 → 84.3 % alone | Spare-part kits (heater bands, thermocouples, robot grippers) kept at each press. Maintenance planning board in the mould shop, and condition monitoring on hydraulics and screws |
-| Quick mould change (SMED) | AI CEO, planner | Changeovers 45 → 25 min | Press OEE 81.8 → 83.3 % alone | Mould pre-heating and staging stands beside the presses on the central aisle, quick-clamp plates and quick couplings. The next mould waits on its cart from the mould store before the change starts |
-| SPC on cavity weights and labels | AI CEO, planner | Rejects 2 → 1 % | Press OEE 81.8 → 82.7 % alone | A check scale and camera at each base press outfeed, and an SPC screen at each press |
+| Tune robot and labelling timing | AI CEO, planner | Cycle speed 93 → 96 % of ideal | Press OEE 81.7 → 84.3 % alone | No new space. Timing study on the take-out and labelling robots, and refill alarms on the label magazines |
+| Preventive maintenance on the presses | AI CEO, planner | Time between breakdowns 8 → 12 h; repairs 30 → 25 min | Press OEE 81.7 → 84.4 % alone; presses wait for a technician 8 → 1 min a shift | Spare-part kits (heater bands, thermocouples, robot grippers) kept at each press. Maintenance planning board in the mould shop, and condition monitoring on hydraulics and screws |
+| Quick mould change (SMED) | AI CEO, planner | Changeovers 45 → 25 min | Press OEE 81.7 → 83.2 % alone | Mould pre-heating and staging stands beside the presses on the central aisle, quick-clamp plates and quick couplings. The next mould waits on its cart from the mould store before the change starts |
+| SPC on cavity weights and labels | AI CEO, planner | Rejects 2 → 1 % | Press OEE 81.7 → 82.5 % alone | A check scale and camera at each base press outfeed, and an SPC screen at each press |
 | Colour-wheel scheduling | Planner | Colour or mould changes every 16 → 24 h | Mould shop score 67 → 94 with SMED | No new space. Colours run light to dark in a fixed weekly order, so purges are shorter and changes rarer |
 | Positive release after 1 hour | AI CEO, planner | Release hold 4 → 1 h | No OEE effect; pallets on hold drop from about 20 to 5 | QC releases batches on in-line vision and SPC data. The 192 m² release hold could shrink to about 100 m², giving the rest to dispatch staging |
 | Line 4 as a flex line | Planner | Line 4 starts only when the base and lid buffers each hold 4,000 parts | No OEE effect; line 4 stands by about 90 % of the time | No new space. Three lines keep up with the presses; the line 4 crew covers material supply, cleaning and relief while it stands by |
@@ -154,21 +169,21 @@ Inventory waits are stock divided by throughput (Little's law), read from the si
 
 ## Return on investment
 
-The ten improvements need about €395k and return about €1.03M a year net, paying back in under 5 months (3-year ROI about 680 %). Most of the return comes from five changes: tuning robot timing, preventive maintenance, quick mould change, SPC and colour-wheel scheduling.
+The ten improvements need about €395k and return about €1.05M a year net, paying back in under 5 months (3-year ROI about 700 %). Most of the return comes from five changes: tuning robot timing, preventive maintenance, quick mould change, SPC and colour-wheel scheduling.
 
 | Improvement | Investment | Running cost a year | Extra sets a year | Net benefit a year | Payback |
 | --- | --- | --- | --- | --- | --- |
-| Line 4 as a flex line | €0 | €0 | about 0 | €557k (crew hours freed) | immediate |
-| Tune robot and labelling timing | €15k | €0 | 1.15 M | €227k | 0.8 months |
-| Preventive maintenance on the presses | €40k | €25k | 1.13 M | €199k | 2.4 months |
-| Quick mould change (SMED) | €120k | €0 | 0.70 M | €138k | 10.4 months |
-| SPC on cavity weights and labels | €90k | €6k | 0.36 M | €109k | 9.9 months |
-| Colour-wheel scheduling | €5k | €0 | 0.53 M | €104k | 0.6 months |
+| Line 4 as a flex line | €0 | €0 | about 0 | €558k (crew hours freed) | immediate |
+| Tune robot and labelling timing | €15k | €0 | 1.11 M | €219k | 0.8 months |
+| Preventive maintenance on the presses | €40k | €25k | 1.20 M | €214k | 2.2 months |
+| Quick mould change (SMED) | €120k | €0 | 0.76 M | €150k | 9.6 months |
+| Colour-wheel scheduling | €5k | €0 | 0.57 M | €113k | 0.5 months |
+| SPC on cavity weights and labels | €90k | €6k | 0.34 M | €105k | 10.3 months |
 | One forklift for goods-in | €0 | −€9k (lease returned) | 0 | €9k | immediate |
-| Positive release after 1 hour | €60k | €3k | 0 | €1k (space only) | about 40 years |
-| Third AGV on the loop | €65k | €4k | 0 | −€4k | none (insurance against an AGV breakdown) |
-| Dispatch truck every 3 hours | €0 | freight | 0 | −€200k on its own | none: add trucks only as output rises |
-| **All ten together** | **€395k** | | **3.64 M** | **€1.03M** | **4.6 months** |
+| Positive release after 1 hour | €60k | €3k | about 0 | −€2k | none: pays back in lead time, not cash |
+| Third AGV on the loop | €65k | €4k | about 0 | −€10k | none (insurance against an AGV breakdown) |
+| Dispatch truck every 3 hours | €0 | freight | 0 | −€204k on its own | none: add trucks only as output rises |
+| **All ten together** | **€395k** | | **3.72 M** | **€1.05M** | **4.5 months** |
 
 Each change is simulated alone for a week against the same baseline; "all ten together" is its own run, so it includes how the changes interact. Assumptions:
 
@@ -187,7 +202,10 @@ The improvements above change equipment and settings. The AI COO tests what bett
 
 | Decision | When the COO takes it | Effect |
 | --- | --- | --- |
-| Send the toolmaker to a breakdown | A press breaks down and the toolmaker is free (one breakdown at a time) | Repair is 25 % shorter with a second pair of hands |
+| Send the toolmaker to a breakdown | A repair starts and the toolmaker is free (one repair at a time) | Repair is 25 % shorter with two people |
+| Move the toolmaker to a waiting press | A press breaks down while both technicians are busy, and the toolmaker is only helping on another repair | The toolmaker starts the waiting repair, so no press waits for a technician |
+| Choose which repair comes first | More presses wait than there are free hands | The press making the part assembly is shortest of goes first, then the quicker repair |
+| Start a colour change early | The setter is free and the next two changes are due within one change length of each other | The setter is free for the second change on time |
 | Pull a colour change forward | A press has been blocked for 5 min, or its part is in surplus (over 8,000 at assembly) while the other part is short, and its change is due within 4 h | Changeover happens while the press could not usefully make parts |
 | Hold a colour change | The change is due but assembly has fewer than 1,500 of that part, and it is the shorter part | Change waits 30 min, at most twice |
 | Expedite a full pallet | A line is blocked because its pallet has not been collected | Reach 1 takes that pallet next |
@@ -198,13 +216,16 @@ One simulated week with and without the COO, with the same breakdowns in both ru
 
 | One-week result | Without COO | With COO | Change |
 | --- | --- | --- | --- |
-| Press OEE, plant as built | 81.8 % | 82.8 % | +0.9 pt |
-| Sets per shift, plant as built | 37,688 | 38,224 | +537 |
-| Breakdown press-minutes per shift, plant as built | 285 | 237 | −47 |
-| Press OEE, all ten improvements | 90.4 % | 90.9 % | +0.6 pt |
-| Sets per shift, all ten improvements | 41,568 | 41,909 | +341 |
+| Press OEE, plant as built | 81.7 % | 82.7 % | +1.0 pt |
+| Sets per shift, plant as built | 37,608 | 38,143 | +535 |
+| Breakdown press-minutes per shift, plant as built | 292 | 244 | −48 |
+| Press-minutes waiting for a technician per shift, plant as built | 8 | 0 | −8 |
+| Press OEE, all ten improvements | 90.4 % | 91.0 % | +0.6 pt |
+| Sets per shift, all ten improvements | 41,570 | 41,928 | +358 |
 
-Most of the gain comes from the toolmaker helping on breakdowns: about 150 breakdowns a week, saving about 1,150 repair minutes. The other decisions mainly keep assembly supplied and the docks moving. The cost is toolmaker time taken from mould repair and polishing, which has to be planned with the mould shop. Shift targets on the scorecard are press OEE 80 % or more, quality 98 % or more, 37,333 sets a shift, no more than 30 pallets on the release hold and racking 20–85 % full.
+Most of the gain comes from the toolmaker. About 150 repairs a week get a second pair of hands, saving about 1,000 repair minutes. About 9 times a week the toolmaker starts a repair while both technicians are busy, so no press waits for one. With only one technician on shift, the same rules lift press OEE from 78.1 % to 82.4 %.
+
+The other decisions mainly keep assembly supplied and the docks moving. The cost is toolmaker time taken from mould repair and polishing, which has to be planned with the mould shop. Shift targets on the scorecard are press OEE 80 % or more, quality 98 % or more, 37,333 sets a shift, no more than 30 pallets on the release hold and racking 20–85 % full.
 
 ## Area totals and open questions
 
@@ -230,6 +251,7 @@ Decisions and open points before detailed design:
 - [ ] Customer pallet and carton specs, and stock-holding policy: these set the warehouse size.
 - [ ] Site shape, access road side and local fire and planning rules.
 - [ ] Approve the ten improvements in the improvement plan, validate them against real press data, and confirm the 90 % press OEE target.
+- [ ] Confirm maintenance staffing of 2 technicians and 1 mould setter per shift against real breakdown and changeover records, and agree when the toolmaker may leave mould work to help on a repair.
 
 ## Licence
 

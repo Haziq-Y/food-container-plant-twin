@@ -11,7 +11,7 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 | File | What it is |
 | --- | --- |
 | [`index.html`](index.html) | The interactive 3D model and simulation. It is a single page with no build step. |
-| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes, the improvement plan, the value stream map, the ROI case, the AI COO results and the licence. |
+| [`LAYOUT-PLAN.md`](LAYOUT-PLAN.md) | The layout plan: basis of design, block layout, areas and sizes, traffic routes, maintenance and setting crews, the improvement plan, the value stream map, the ROI case, the AI COO results and the licence. |
 | [`docs/block-layout.png`](docs/block-layout.png) | Block layout drawing of the 126 × 72 m building. |
 
 ## The plant at a glance
@@ -29,7 +29,8 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
   - Presses have breakdowns, changeovers, minor stops and rejects.
   - AGVs run a one-way loop with spacing and queueing.
   - Forklifts move pallets from the lines to the release hold, the racking and the trucks, and handle goods-in deliveries.
-  - 15 workers walk their routes, and technicians walk to presses that break down.
+  - 16 workers walk their routes.
+  - Two maintenance technicians and one mould setter with the crane are shared between the presses. A press that breaks down while both technicians are busy waits, and a due colour change waits for the setter. Waiting presses flash their lamp, and a slider sets one to three technicians.
   - Rack and release-hold stock is live.
   - Speeds run from real time up to 20 simulated minutes per second.
 - **OEE reporting:** OEE per press and for the moulding hall (availability × performance × quality), a shift OEE report, an OEE trend by shift and a downtime Pareto by loss or by press.
@@ -38,8 +39,8 @@ A layout plan and interactive 3D digital twin of a mid-size plant making plastic
 - **AI CEO walk-through:** an avatar walks all 12 areas, reads the live data and lists findings.
 - **Planner area check:** the planner scores 10 areas from 0 to 100 against targets, shows a floor heatmap and ranks the weak areas.
 - **AI COO operations control:** hand the shift to an AI COO and it walks to wherever the plant has a problem and takes live decisions in the simulation:
-  - It sends the toolmaker to help on breakdowns.
-  - It times colour changes around blocked and surplus periods.
+  - It decides which broken-down press is repaired first, and sends the toolmaker to help, or to start a repair when both technicians are busy.
+  - It times colour changes around blocked and surplus periods, and starts one early when the setter would otherwise be double-booked.
   - It expedites full pallets, covers a stopped line with the flex line and calls trucks early.
   - It keeps a shift scorecard, logs every decision, writes a handover at each shift change and compares a week with and without it (about +1 OEE point on the plant as built).
 - **Test and apply improvements:**
